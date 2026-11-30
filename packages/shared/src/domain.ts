@@ -243,11 +243,46 @@ export const AmenitySlugSchema = z
 /** The most any one place may carry, so a keyboard of chips stays readable. */
 export const AMENITIES_PER_PLACE_MAX = 20
 
-export const PlaceSchema = z.object({
+/**
+ * The business a place is a branch of, as a place carries it: enough to name
+ * it, show its logo and say how many locations it has. A place with no brand
+ * carries null.
+ */
+export const BrandRefSchema = z.object({
+  id: z.number().int(),
+  slug: z.string(),
+  name: z.string(),
+  /** Absolute URL of the brand's logo, or null. */
+  logo: z.string().nullable(),
+  /** Live branches, this one included - so "+2 more" is branch_count - 1. */
+  branch_count: z.number().int().nonnegative(),
+})
+
+export type BrandRef = z.infer<typeof BrandRefSchema>
+
+/**
+ * A branch's full name: "Shwe Ba · Junction City", or just the name for a
+ * place that is not a branch. Here rather than in each client so the web, the
+ * bot and the app write it the same way.
+ */
+export function branchTitle(place: { name: string; branch: string | null }): string {
+  return place.branch ? `${place.name} · ${place.branch}` : place.name
+}
+
+/**
+ * Everything a place and a list row share. A branch's description, website and
+ * links fall back to its brand's when its own are empty, so these are what to
+ * show, not necessarily what is stored on the row.
+ */
+const PlaceBaseSchema = z.object({
   id: z.number().int(),
   slug: z.string(),
   category: CategorySchema,
   name: z.string(),
+  /** The business this is one location of; null for an independent place. */
+  brand: BrandRefSchema.nullable(),
+  /** This location's own name - "Junction City" - or null. */
+  branch: z.string().nullable(),
   description: z.string().nullable(),
   address: z.string().nullable(),
   location: LocationSchema.nullable(),
@@ -265,14 +300,23 @@ export const PlaceSchema = z.object({
   rating: z.number().min(RATING_MIN).max(RATING_MAX).nullable(),
   /** How many ratings that average is built from. */
   rating_count: z.number().int().nonnegative(),
-  images: z.array(PlaceImageSchema),
 })
 
-export type Place = z.infer<typeof PlaceSchema>
-
 /** List rows carry the first image only - enough to render a card. */
-export const PlaceSummarySchema = PlaceSchema.omit({ images: true }).extend({
+export const PlaceSummarySchema = PlaceBaseSchema.extend({
   image: PlaceImageSchema.nullable(),
 })
 
 export type PlaceSummary = z.infer<typeof PlaceSummarySchema>
+
+export const PlaceSchema = PlaceBaseSchema.extend({
+  images: z.array(PlaceImageSchema),
+  /**
+   * The brand's other live branches, as list rows - empty for a place without
+   * a brand, or the only branch of one. Capped (see the API), nearest-first is
+   * the client's job since only it knows where the reader is.
+   */
+  branches: z.array(PlaceSummarySchema),
+})
+
+export type Place = z.infer<typeof PlaceSchema>

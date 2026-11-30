@@ -6,7 +6,7 @@ import { applyPlaceFilters } from '../lib/filters.js'
 import { escapeLike } from '../lib/like.js'
 import { fetchPage } from '../lib/page.js'
 import { CACHE_CONTROL, list, paginate } from '../lib/response.js'
-import { toPlaceSummary } from '../lib/serialize.js'
+import { toPlaceSummaries } from '../lib/brands.js'
 import { parseQuery } from '../lib/validate.js'
 import type { AppBindings } from '../types.js'
 
@@ -68,7 +68,7 @@ search.get('/', async (c) => {
 
   if (error) throw internal(error.message)
 
-  const rows = (data ?? []).map((row) => toPlaceSummary(c.env, row, lang, fallback))
+  const rows = await toPlaceSummaries(c.env, data ?? [], lang, fallback)
   const { meta } = paginate(page, limit, count ?? 0)
 
   return list(c, rows, meta, CACHE_CONTROL.search)

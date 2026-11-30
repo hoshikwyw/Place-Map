@@ -32,7 +32,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   return (
     <div className="min-h-dvh">
       {/* First in the tab order, invisible until focused. The header holds
-          eight controls - five sections, the theme pair and sign out - and
+          nine controls - six sections, the theme pair and sign out - and
           every screen would otherwise begin by walking all of them. */}
       <a
         href="#main"
@@ -44,7 +44,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <header className="border-b border-[var(--color-line)] bg-[var(--color-canvas)]/90 backdrop-blur-md">
         {/*
           One row from lg. Below that, two fixed rows: the wordmark with the
-          theme and sign out, then the five sections as a strip that slides
+          theme and sign out, then the six sections as a strip that slides
           sideways. Wrapping freely, the same items broke into three uneven
           rows on a phone - a third of the screen before any content.
 
@@ -72,6 +72,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
             className="no-scrollbar order-last -mx-4 mt-2 flex w-[calc(100%+2rem)] gap-1 overflow-x-auto px-4 pb-2 lg:order-none lg:mx-0 lg:mt-0 lg:w-auto lg:overflow-visible lg:px-0 lg:pb-0"
           >
             <NavLink href="/places">Places</NavLink>
+            <NavLink href="/brands">Brands</NavLink>
             <NavLink href="/categories">Categories</NavLink>
             <NavLink href="/amenities">Amenities</NavLink>
             <NavLink href="/reviews">

@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation'
-import { getPlace, listAmenities, listCategories, listImages, ApiError } from '@/lib/api'
+import { getPlace, listAmenities, listBrands, listCategories, listImages, ApiError, type PlaceRow } from '@/lib/api'
 import { env } from '@/lib/env'
 import { LOCALES } from '@/lib/form'
 import { PlaceForm } from './form'
@@ -7,24 +7,68 @@ import { ImageManager } from './images'
 
 export const dynamic = 'force-dynamic'
 
-export default async function PlacePage({ params }: { params: Promise<{ id: string }> }) {
+async function findPlace(id: number): Promise<PlaceRow | null> {
+  try {
+    return await getPlace(id)
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null
+    throw error
+  }
+}
+
+/**
+ * A new branch, copied from an existing one: everything a branch usually
+ * shares - category, name, brand, hours, price, amenities, the contact links -
+ * and none of what makes it a different place: its slug, address, pin, phone,
+ * branch name and rating. Photos are not copied; they are of the other place.
+ */
+function asTemplate(source: PlaceRow): PlaceRow {
+  return {
+    ...source,
+    id: 0,
+    slug: '',
+    branch: null,
+    address: null,
+    lat: null,
+    lng: null,
+    phone: null,
+    rating: null,
+    rating_count: 0,
+    images: undefined,
+  }
+}
+
+export default async function PlacePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>
+  searchParams: Promise<{ from?: string }>
+}) {
   const { id } = await params
-  const [categories, amenities] = await Promise.all([listCategories(), listAmenities()])
+  const [categories, amenities, brands] = await Promise.all([listCategories(), listAmenities(), listBrands()])
 
   if (id === 'new') {
-    return <PlaceForm locales={LOCALES} categories={categories} amenities={amenities} />
+    // "Add another branch" lands here with ?from=<id>.
+    const from = Number((await searchParams).from)
+    const source = Number.isInteger(from) && from > 0 ? await findPlace(from) : null
+
+    return (
+      <PlaceForm
+        locales={LOCALES}
+        categories={categories}
+        amenities={amenities}
+        brands={brands}
+        template={source ? asTemplate(source) : undefined}
+      />
+    )
   }
 
   const numericId = Number(id)
   if (!Number.isInteger(numericId)) notFound()
 
-  let place
-  try {
-    place = await getPlace(numericId)
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 404) notFound()
-    throw error
-  }
+  const place = await findPlace(numericId)
+  if (!place) notFound()
 
   // Images are only meaningful once the place exists, so this half of the
   // screen appears on edit and not on create.
@@ -35,6 +79,7 @@ export default async function PlacePage({ params }: { params: Promise<{ id: stri
       locales={LOCALES}
       categories={categories}
       amenities={amenities}
+      brands={brands}
       place={place}
       media={
         // The CDN base is a server-only env value, so it is handed down as a

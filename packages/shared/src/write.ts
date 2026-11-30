@@ -85,12 +85,47 @@ export const UpdateAmenitySchema = AmenityFields.partial().refine(
 
 export type UpdateAmenity = z.infer<typeof UpdateAmenitySchema>
 
+// --------------------------------------------------------------------- brands
+
+/**
+ * A business with several locations. Holds what every branch shares; a branch
+ * that leaves its own description, website or links empty shows these.
+ */
+const BrandFields = z.object({
+  slug: SlugSchema,
+  name: LocalizedTextSchema,
+  description: LocalizedTextSchema.nullish(),
+  /** Storage path of an uploaded logo, as ImageKit returns it. */
+  logo: nullableString(500),
+  website: z.string().trim().url().max(300).nullish(),
+  /** Replaces the whole list; an empty array clears it. */
+  links: z.array(PlaceLinkSchema).max(12).optional(),
+  is_active: z.boolean().optional(),
+})
+
+export const CreateBrandSchema = BrandFields.extend({
+  is_active: z.boolean().default(true),
+})
+
+export type CreateBrand = z.infer<typeof CreateBrandSchema>
+
+export const UpdateBrandSchema = BrandFields.partial().refine(
+  (value) => Object.keys(value).length > 0,
+  'no fields to update',
+)
+
+export type UpdateBrand = z.infer<typeof UpdateBrandSchema>
+
 // --------------------------------------------------------------------- places
 
 const PlaceFields = z.object({
   category_id: z.number().int().positive(),
   slug: SlugSchema,
   name: LocalizedTextSchema,
+  /** The brand this place is a branch of; null makes it independent again. */
+  brand_id: z.number().int().positive().nullish(),
+  /** This location's own name, e.g. {"en": "Junction City"}. */
+  branch: LocalizedTextSchema.nullish(),
   description: LocalizedTextSchema.nullish(),
   address: nullableString(300),
   lat: z.number().min(-90).max(90).nullish(),

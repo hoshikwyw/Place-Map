@@ -105,8 +105,24 @@ export function purgeAmenities(env: Env): Promise<void> {
  * is depends on sort order and pagination, so the whole prefix goes rather than
  * guessing.
  */
-export function purgePlace(env: Env, id: number, slug?: string): Promise<void> {
+export function purgePlace(env: Env, id: number, slug?: string, options: { branch?: boolean } = {}): Promise<void> {
+  // A branch appears inside its sisters' cached pages too (their "other
+  // branches" list, and the count on every card), so editing one makes all of
+  // them stale. Which places those are would take a query to find; the whole
+  // place prefix is one purge, and a brand is rare enough for that to be fine.
+  if (options.branch) return purge(env, ['v1:place:', 'v1:category:', 'v1:places:'])
+
   const prefixes = [`v1:place:${id}:`, 'v1:category:', 'v1:places:']
   if (slug) prefixes.push(`v1:place:${slug}:`)
   return purge(env, prefixes)
+}
+
+/**
+ * Editing a brand changes every one of its branches - their name line, logo
+ * and, where a branch has none of its own, the description, website and links
+ * shown for it - and every list those branches are on. Same reach as a
+ * category, minus the category list itself.
+ */
+export function purgeBrands(env: Env): Promise<void> {
+  return purge(env, ['v1:category:', 'v1:places:', 'v1:place:'])
 }

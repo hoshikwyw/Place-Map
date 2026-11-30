@@ -6,6 +6,7 @@ import {
   AmenitySchema,
   CategorySchema,
   CreateAmenitySchema,
+  CreateBrandSchema,
   CreateReviewSchema,
   CreateSuggestionSchema,
   CreateCategorySchema,
@@ -20,6 +21,7 @@ import {
   PlaceSummarySchema,
   ReorderImagesSchema,
   UpdateAmenitySchema,
+  UpdateBrandSchema,
   ReviewSchema,
   UpdateReviewSchema,
   UpdateSuggestionSchema,
@@ -163,6 +165,26 @@ const SuggestionRow = {
   },
 }
 
+const BrandRow = {
+  type: 'object',
+  properties: {
+    id: { type: 'integer' },
+    slug: { type: 'string' },
+    name: localized,
+    description: { anyOf: [localized, { type: 'null' }] },
+    logo: { type: ['string', 'null'], description: 'Storage path of an uploaded logo, or null.' },
+    website: nullable('string'),
+    links: { type: 'array', items: { type: 'object' } },
+    is_active: { type: 'boolean' },
+    branch_count: {
+      type: 'integer',
+      description: 'Admin list only: how many places point at this brand, hidden ones included.',
+    },
+    created_at: { type: 'string', format: 'date-time' },
+    updated_at: { type: 'string', format: 'date-time' },
+  },
+}
+
 const PlaceRow = {
   type: 'object',
   properties: {
@@ -170,6 +192,8 @@ const PlaceRow = {
     category_id: { type: 'integer' },
     slug: { type: 'string' },
     name: localized,
+    brand_id: { type: ['integer', 'null'], description: 'The brand this place is a branch of.' },
+    branch: { anyOf: [localized, { type: 'null' }], description: 'The branch’s own name, e.g. {"en": "Junction City"}.' },
     description: { anyOf: [localized, { type: 'null' }] },
     address: nullable('string'),
     lat: nullable('number'),
@@ -380,6 +404,58 @@ const paths = {
       security: ADMIN,
       parameters: [p('Id')],
       responses: { '200': json('The deleted row.', itemOf(ref('AmenityRow'))), ...errors('400', '401', '404') },
+    },
+  },
+
+  '/v1/brands': {
+    post: {
+      tags: ['Admin: brands'],
+      operationId: 'createBrand',
+      summary: 'Create a brand',
+      description:
+        'A business with more than one location. Its branches are ordinary places with `brand_id` set; a branch that leaves its own description, website or links empty shows the brand’s.',
+      security: ADMIN,
+      requestBody: requestBody('CreateBrand', {
+        slug: 'shwe-ba',
+        name: { en: 'Shwe Ba', my: 'ရွှေဘ' },
+        description: { en: 'Tea shop with branches across Yangon.' },
+        website: 'https://example.com',
+        links: [{ type: 'facebook', url: 'https://facebook.com/shweba' }],
+      }),
+      responses: { '201': json('Created. Returns the raw row.', itemOf(ref('BrandRow'))), ...errors('400', '401') },
+    },
+  },
+
+  '/v1/brands/{id}': {
+    patch: {
+      tags: ['Admin: brands'],
+      operationId: 'updateBrand',
+      summary: 'Update a brand',
+      description: 'Send only the fields to change. Every branch shows the change.',
+      security: ADMIN,
+      parameters: [p('Id')],
+      requestBody: requestBody('UpdateBrand', { is_active: false }),
+      responses: { '200': json('Updated row.', itemOf(ref('BrandRow'))), ...errors('400', '401', '404') },
+    },
+    delete: {
+      tags: ['Admin: brands'],
+      operationId: 'deleteBrand',
+      summary: 'Delete a brand',
+      description:
+        'Refused with 400 while any place still points at it. Hiding it (`is_active: false`) instead takes the brand off every branch at once and keeps the branches listed.',
+      security: ADMIN,
+      parameters: [p('Id')],
+      responses: { '200': json('The deleted row.', itemOf(ref('BrandRow'))), ...errors('400', '401', '404') },
+    },
+  },
+
+  '/v1/admin/brands': {
+    get: {
+      tags: ['Admin: reads'],
+      operationId: 'adminListBrands',
+      summary: 'Every brand, raw, including inactive ones, with branch counts',
+      security: ADMIN,
+      responses: { '200': json('Raw rows.', { type: 'object', properties: { data: { type: 'array', items: ref('BrandRow') } } }), ...errors('401') },
     },
   },
 
@@ -852,6 +928,7 @@ export function openApiSpec(env: Env): Json {
       { name: 'Admin: suggestions' },
       { name: 'Amenities' },
       { name: 'Admin: amenities' },
+      { name: 'Admin: brands' },
       { name: 'Admin: categories' },
       { name: 'Admin: places' },
       { name: 'Admin: images' },
@@ -895,6 +972,8 @@ export function openApiSpec(env: Env): Json {
         UpdateSuggestion: schema(UpdateSuggestionSchema, 'input'),
         CreateAmenity: schema(CreateAmenitySchema, 'input'),
         UpdateAmenity: schema(UpdateAmenitySchema, 'input'),
+        CreateBrand: schema(CreateBrandSchema, 'input'),
+        UpdateBrand: schema(UpdateBrandSchema, 'input'),
         CreateCategory: schema(CreateCategorySchema, 'input'),
         UpdateCategory: schema(UpdateCategorySchema, 'input'),
         CreatePlace: schema(CreatePlaceSchema, 'input'),
@@ -905,6 +984,7 @@ export function openApiSpec(env: Env): Json {
         ReviewRow,
         SuggestionRow,
         AmenityRow,
+        BrandRow,
         CategoryRow,
         PlaceRow,
         ImageRow,

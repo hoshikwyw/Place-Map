@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import type { PlaceSummary } from '@place-map/shared'
+import { branchTitle, type PlaceSummary } from '@place-map/shared'
 import { t, type Locale } from '@/lib/i18n'
 import { CategoryIcon } from './category-icon'
 import { OpenNow } from './open-now'
@@ -98,7 +98,9 @@ export function PlaceCard({
         <div className="min-w-0 px-0.5 pt-3">
           <div className="flex items-start justify-between gap-3">
             <Name className="line-clamp-2 min-w-0 break-words text-base font-semibold leading-snug underline-offset-4 group-hover:underline sm:text-[17px]">
-              {place.name}
+              {/* "Shwe Ba · Junction City": a branch's name alone reads as a
+                  duplicate of its sisters' in the same grid. */}
+              {branchTitle(place)}
             </Name>
             {place.rating !== null && (
               <span className="mt-px shrink-0">
@@ -124,6 +126,13 @@ export function PlaceCard({
             {distanceM !== null && (
               <span className="text-sm font-semibold text-[var(--color-muted)]">
                 {t(locale).distance(Math.round(distanceM))}
+              </span>
+            )}
+            {/* That there are other locations - each is its own card too, so
+                this only says so, it does not link. */}
+            {place.brand && place.brand.branch_count > 1 && (
+              <span className="text-sm text-[var(--color-muted)]">
+                {t(locale).branches.more(place.brand.branch_count - 1)}
               </span>
             )}
           </div>

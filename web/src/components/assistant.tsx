@@ -1,5 +1,6 @@
 'use client'
 
+import { branchTitle } from '@place-map/shared'
 import Link from 'next/link'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { AssistantResult, NearbyPlace } from '@place-map/shared'
@@ -376,7 +377,7 @@ function PlaceRow({
         </div>
         <div className="min-w-0 flex-1 space-y-1">
           <p className="truncate font-bold leading-snug transition group-hover:text-[var(--color-accent)]">
-            {place.name}
+            {branchTitle(place)}
           </p>
           <p className="flex items-center gap-1.5 truncate text-xs text-[var(--color-muted)]">
             <CategoryIcon category={place.category} size={14} />

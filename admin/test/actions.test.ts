@@ -51,6 +51,7 @@ const PUBLIC = new Set(['signIn', 'signOut'])
 
 const MODULES = {
   amenities: () => import('@/actions/amenities'),
+  brands: () => import('@/actions/brands'),
   'map-link': () => import('@/actions/map-link'),
   categories: () => import('@/actions/categories'),
   images: () => import('@/actions/images'),

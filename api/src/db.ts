@@ -24,10 +24,22 @@ export const AMENITY_COLUMNS = 'id, slug, name, icon, icon_image'
 
 export const CATEGORY_COLUMNS = 'id, slug, name, icon, icon_image'
 
-/** Columns needed to build a Place response, with its category and images. */
+/**
+ * A place's brand, if it has one. The shared fields come along because a
+ * branch that leaves its own description, website or links empty shows these.
+ */
+export const BRAND_COLUMNS = 'id, slug, name, description, logo, website, links, is_active'
+
+/**
+ * Columns needed to build a Place response, with its category, brand and
+ * images. The brand is a plain (left) join, unlike the category: most places
+ * have no brand, and an inner join would drop every one of them.
+ */
 export const PLACE_COLUMNS = `
   id, slug, name, description, address, lat, lng, phone, website, opening_hours,
   rating, rating_count, links, price_level, price_min, price_max, amenities,
+  brand_id, branch,
   category:categories!inner ( ${CATEGORY_COLUMNS} ),
+  brand:brands ( ${BRAND_COLUMNS} ),
   images:place_images ( storage_path, width, height, sort_order )
 `

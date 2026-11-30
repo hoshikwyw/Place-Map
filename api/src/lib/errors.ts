@@ -34,9 +34,17 @@ export function fromPostgres(error: PgError, context: string): ApiError {
       return badRequest('That slug is already taken')
     case '23503':
       // Either the referenced row is missing, or something still points here.
+      // A place points at two tables now, so the constraint's name - which
+      // Postgres puts in the message - says which one was missing.
+      if (context === 'delete brand') {
+        return badRequest('This brand still has branches - unlink or move them first, or hide the brand instead')
+      }
+      if (context.startsWith('delete')) {
+        return badRequest('Still referenced by other rows - move or delete those first')
+      }
       return badRequest(
-        context.startsWith('delete')
-          ? 'Still referenced by other rows - move or delete those first'
+        /brand/.test(`${error.message} ${error.details ?? ''}`)
+          ? 'That brand does not exist'
           : 'That category does not exist',
       )
     case '23502':

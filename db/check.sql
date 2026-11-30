@@ -78,7 +78,13 @@ with expected (migration, file, kind, parent, object, why) as (values
   -- 0010_reviews_live
   ('0010_reviews_live', '0010_reviews_live.sql', 'trigger', 'reviews', 'reviews_update_place_rating', 'Recomputes a place rating when a review is published'),
   ('0010_reviews_live', '0010_reviews_live.sql', 'index',   '-',       'reviews_pending_idx',         'Opens the queue on the ones waiting'),
-  ('0010_reviews_live', '0010_reviews_live.sql', 'default', 'reviews', 'is_published',                'Reviews are held until an editor approves them')
+  ('0010_reviews_live', '0010_reviews_live.sql', 'default', 'reviews', 'is_published',                'Reviews are held until an editor approves them'),
+
+  -- 0011_brands
+  ('0011_brands', '0011_brands.sql', 'table',  '-',      'brands',           'Businesses with more than one location'),
+  ('0011_brands', '0011_brands.sql', 'column', 'places', 'brand_id',         'Which brand a place is a branch of'),
+  ('0011_brands', '0011_brands.sql', 'column', 'places', 'branch',           'A branch''s own name, e.g. Junction City'),
+  ('0011_brands', '0011_brands.sql', 'index',  '-',      'places_brand_idx', 'Finds a place''s sister branches')
 ),
 
 found as (
@@ -144,7 +150,8 @@ contents as (
     ('with a price',       pg_temp.count_rows('select count(*) c from places where is_active and price_level is not null', 'public.places')),
     ('suggestions unread', pg_temp.count_rows('select count(*) c from suggestions where status = ''new''', 'public.suggestions')),
     ('reviews waiting',    pg_temp.count_rows('select count(*) c from reviews where not is_published', 'public.reviews')),
-    ('reviews published',  pg_temp.count_rows('select count(*) c from reviews where is_published', 'public.reviews'))
+    ('reviews published',  pg_temp.count_rows('select count(*) c from reviews where is_published', 'public.reviews')),
+    ('brands',             pg_temp.count_rows('select count(*) c from brands', 'public.brands'))
   ) as t (item, total)
 ),
 

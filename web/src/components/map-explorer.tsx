@@ -3,7 +3,7 @@
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useEffect, useRef, useState } from 'react'
 import type { Map as MapLibreMap, Marker } from 'maplibre-gl'
-import { logoColors, type Category, type PlaceSummary } from '@place-map/shared'
+import { logoColors, type Category, type PlaceSummary, branchTitle } from '@place-map/shared'
 import { addPin, createMap, fitToPins, labelHaloColor } from '@/lib/map'
 import { t, type Locale } from '@/lib/i18n'
 import { CategoryIcon } from './category-icon'
@@ -166,7 +166,7 @@ export function MapExplorer({
       const card = document.createElement('div')
       const link = document.createElement('a')
       link.href = `/${locale}/p/${place.slug}`
-      link.textContent = place.name
+      link.textContent = branchTitle(place)
       link.className = 'block text-sm font-bold'
       const meta = document.createElement('span')
       meta.textContent = place.category.name
@@ -268,7 +268,7 @@ export function MapExplorer({
                 href={`/${locale}/p/${place.slug}`}
                 className="flex min-h-11 items-center justify-between gap-3 px-5 py-2 text-sm font-semibold transition hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-accent)]"
               >
-                <span className="min-w-0 break-words">{place.name}</span>
+                <span className="min-w-0 break-words">{branchTitle(place)}</span>
                 <span className="inline-flex shrink-0 items-center gap-1.5 font-normal text-[var(--color-muted)]">
                   <CategoryIcon category={place.category} size={14} />
                   {place.category.name}

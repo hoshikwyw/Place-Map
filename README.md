@@ -507,6 +507,38 @@ bucket), and bounded fields. The browser also remembers which places it has
 reviewed, which stops a second review by accident and stops nobody who means
 it - the honest limit of having no accounts.
 
+### Brands and branches
+
+`db/migrations/0011` adds a `brands` table and two columns on `places`:
+`brand_id` and `branch`. **Run it before deploying an API that includes it** -
+the API reads those columns on every place request, so a new API on an old
+database fails every place page.
+
+A business with several locations is one **brand** and several **branches**.
+A branch is an ordinary place - its own address, pin, hours, phone, photos,
+price, amenities, category and reviews, because those differ by location - that
+points at its brand. The brand holds what every branch shares: name, logo,
+description, website and links. Where a branch leaves its own description,
+website or links empty, the API returns the brand's. A place without a brand
+is exactly what it was. This is the shape OpenStreetMap uses (`brand=*` plus
+`branch=*` on each outlet) and schema.org (a `LocalBusiness` per branch with a
+`parentOrganization`).
+
+What the API adds to every place: `brand` (`{id, slug, name, logo,
+branch_count}` or null) and `branch` (the location's own name, or null). A
+single place also carries `branches`: its live sister branches, up to 20, as
+list rows. `branch_count` counts only branches a reader can reach - the place
+and its category both active - so it never promises one no list shows.
+
+In the dashboard: **Brands** to create one (with its logo), then the **Brand**
+and **Branch name** fields on each place. **Add another branch** on any place
+opens a new one with that place's shared details copied in - everything but
+the slug, address, pin, phone, branch name and rating.
+
+Hiding a brand takes its name and shared details off every branch at once; the
+branches stay listed as independent places. Deleting a brand is refused while
+any place still points at it.
+
 ### Keepalive
 
 `wrangler.toml` registers a cron trigger at 06:00 UTC daily that runs one cheap
@@ -1253,6 +1285,7 @@ db/migrations/0007_amenities_table.sql
 db/migrations/0008_amenity_icon_image.sql
 db/migrations/0009_suggestions.sql
 db/migrations/0010_reviews_live.sql
+db/migrations/0011_brands.sql
 db/seed.sql
 ```
 

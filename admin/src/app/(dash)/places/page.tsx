@@ -131,7 +131,12 @@ export default async function PlacesPage({
                   href={`/places/${place.id}`}
                   icon={category?.icon}
                   imageUrl={imageUrl(cover?.storage_path)}
-                  title={place.name[primary] ?? Object.values(place.name)[0] ?? place.slug}
+                  // A branch's name alone would read as a duplicate of its
+                  // sisters', so its branch name goes beside it.
+                  title={
+                    (place.name[primary] ?? Object.values(place.name)[0] ?? place.slug) +
+                    (place.branch ? ` · ${place.branch[primary] ?? Object.values(place.branch)[0] ?? ''}` : '')
+                  }
                   detail={`${category ? label(category) : '—'} · ${place.slug}`}
                   badges={
                     <>

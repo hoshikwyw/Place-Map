@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { purgeAmenities, purgeCategories, purgePlace, refreshSite } from '../src/lib/purge'
+import { purgeAmenities, purgeBrands, purgeCategories, purgePlace, refreshSite } from '../src/lib/purge'
 import type { Env } from '../src/types'
 
 /**
@@ -77,6 +77,32 @@ describe('purging after a write', () => {
     expect(deleted).toEqual(['v1:amenities:en'])
     expect(remaining.has('v1:place:cafe-central:en')).toBe(true)
     expect(remaining.has('v1:places:en:1:20')).toBe(true)
+  })
+
+  it('drops every place when a branch changes, since its sisters list it', async () => {
+    // A branch is in its sisters' cached pages - their "other branches" list
+    // and the branch count on each - so purging only its own entry would leave
+    // those showing the old name, photo or hours.
+    const { env, deleted, remaining } = fakeCache([...KEYS, 'v1:place:shwe-ba-sanchaung:en'])
+    await purgePlace(env, 12, 'cafe-central', { branch: true })
+
+    expect(deleted).toEqual(
+      expect.arrayContaining(['v1:place:shwe-ba-sanchaung:en', 'v1:place:12:en', 'v1:places:en:1:20']),
+    )
+    expect(remaining.has('v1:amenities:en')).toBe(true)
+    expect(remaining.has('v1:categories:en')).toBe(true)
+  })
+
+  it('drops every place and list, but not the catalogs, when a brand changes', async () => {
+    // Every branch shows the brand's name, logo and shared details.
+    const { env, deleted, remaining } = fakeCache()
+    await purgeBrands(env)
+
+    expect(deleted).toEqual(
+      expect.arrayContaining(['v1:place:cafe-central:en', 'v1:places:en:1:20', 'v1:category:cafes:en:1:20']),
+    )
+    expect(remaining.has('v1:amenities:en')).toBe(true)
+    expect(remaining.has('v1:categories:en')).toBe(true)
   })
 
   it('drops a place under both the id and the slug it is addressed by', async () => {

@@ -15,6 +15,7 @@ import { internal } from '../lib/errors.js'
 import { boundingBox, distanceMeters, type Point } from '../lib/geo.js'
 import { escapeLike } from '../lib/like.js'
 import { CACHE_CONTROL, item } from '../lib/response.js'
+import { branchCounts } from '../lib/brands.js'
 import { toCategory, toPlaceSummary } from '../lib/serialize.js'
 import { parseQuery } from '../lib/validate.js'
 import type { AppBindings, Env } from '../types.js'
@@ -104,9 +105,11 @@ async function findPlaces(env: Env, lang: string, filters: Filters): Promise<Nea
   const timeZone = env.TIME_ZONE || DEFAULT_TIME_ZONE
   const { location, radiusKm } = filters
 
-  const places = ((data ?? []) as Row[])
+  const rows = (data ?? []) as Row[]
+  const counts = await branchCounts(env, rows)
+  const places = rows
     .map((row): NearbyPlace => {
-      const place = toPlaceSummary(env, row, lang, env.DEFAULT_LANG)
+      const place = toPlaceSummary(env, row, lang, env.DEFAULT_LANG, counts)
       const distance = location && place.location ? Math.round(distanceMeters(location, place.location)) : null
       return { ...place, distance_m: distance }
     })

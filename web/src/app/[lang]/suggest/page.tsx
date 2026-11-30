@@ -1,3 +1,4 @@
+import { branchTitle } from '@place-map/shared'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { SuggestForm } from '@/components/suggest-form'
@@ -25,7 +26,8 @@ async function subject(lang: Locale, slug: string | undefined) {
   if (!slug) return undefined
   try {
     const place = await getPlace(lang, slug)
-    return { id: place.id, name: place.name }
+    // The branch too: "the Junction City one is wrong" is the whole report.
+    return { id: place.id, name: branchTitle(place) }
   } catch (error) {
     // A deleted place, or a made-up slug: fall back to the plain form rather
     // than a 404. Somebody who came here to say something should still be able

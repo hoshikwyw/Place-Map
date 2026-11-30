@@ -1,11 +1,12 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { WEEKDAYS, type Place } from '@place-map/shared'
+import { WEEKDAYS, branchTitle, type Place } from '@place-map/shared'
 import { Amenities } from '@/components/amenities'
 import { CategoryIcon } from '@/components/category-icon'
 import { Gallery } from '@/components/gallery'
 import { HoursTable } from '@/components/hours-table'
+import { OtherBranches } from '@/components/other-branches'
 import { OpenNow } from '@/components/open-now'
 import { PlaceLinks } from '@/components/place-links'
 import { Price } from '@/components/price'
@@ -43,13 +44,15 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const image = place.images[0]
 
   return {
-    title: place.name,
+    // "Shwe Ba · Junction City": with only the brand's name, every branch's
+    // tab and search result would read the same.
+    title: branchTitle(place),
     description: place.description
       ? excerpt(place.description)
       : [place.category.name, place.address].filter(Boolean).join(' · '),
     alternates: alternates(lang, `/p/${slug}`),
     openGraph: {
-      title: place.name,
+      title: branchTitle(place),
       images: image ? [{ url: image.url, width: image.width ?? undefined, height: image.height ?? undefined }] : [],
     },
   }
@@ -70,7 +73,12 @@ function StructuredData({ place, url }: { place: Place; url: string }) {
   const data = {
     '@context': 'https://schema.org',
     '@type': 'LocalBusiness',
-    name: place.name,
+    name: branchTitle(place),
+    // A branch names the business it belongs to - schema.org's
+    // parentOrganization, which replaced the older branchOf.
+    parentOrganization: place.brand
+      ? { '@type': 'Organization', name: place.brand.name, logo: place.brand.logo ?? undefined }
+      : undefined,
     url,
     description: place.description ?? undefined,
     telephone: place.phone ?? undefined,
@@ -169,7 +177,27 @@ export default async function PlacePage({ params }: { params: Params }) {
       {/* The facts someone decides on - open, how good, how much - sit
           together under the name, before the photos rather than after. */}
       <header className="mb-7">
-        <h1 className="font-display break-words text-[2rem] leading-tight sm:text-5xl">{place.name}</h1>
+        <h1 className="font-display break-words text-[2rem] leading-tight sm:text-5xl">
+          {place.name}
+          {/* The branch on its own line, quieter: part of the name, so it is
+              inside the h1, but the brand is what people know it by. */}
+          {place.branch && (
+            <span className="mt-1 block text-[0.55em] leading-snug text-[var(--color-muted)]">{place.branch}</span>
+          )}
+        </h1>
+        {/* That this is one of several, and where the others are. */}
+        {place.brand && place.brand.branch_count > 1 && place.branches.length > 0 && (
+          <a
+            href="#branches"
+            className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-[var(--color-accent)] underline-offset-4 hover:underline"
+          >
+            {place.brand.logo && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={place.brand.logo} alt="" className="size-6 rounded-full object-cover" />
+            )}
+            {text.branches.oneOf(place.brand.name, place.brand.branch_count)}
+          </a>
+        )}
         {/* Where it is, right under what it is - the first thing anyone
             checks. The map and the directions are further down. */}
         {place.address && (
@@ -206,7 +234,7 @@ export default async function PlacePage({ params }: { params: Params }) {
           sits beside the page and holds them instead. */}
       <Actions place={place} directions={directions} locale={lang} className="mb-6 lg:hidden" />
 
-      <Gallery images={place.images} name={place.name} locale={lang} />
+      <Gallery images={place.images} name={branchTitle(place)} locale={lang} />
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_21rem]">
         {/* Sections divided by hairlines rather than gaps alone: on a long
@@ -224,9 +252,11 @@ export default async function PlacePage({ params }: { params: Params }) {
           {place.location && (
             <section>
               <h2 className="section-title">{text.onTheMap}</h2>
-              <PlaceMap pins={[{ id: place.id, name: place.name, ...place.location }]} />
+              <PlaceMap pins={[{ id: place.id, name: branchTitle(place), ...place.location }]} />
             </section>
           )}
+
+          <OtherBranches branches={place.branches} locale={lang} timeZone={config.timeZone} />
 
           {/* Last in the column: somebody reads the place first, and decides
               whether to say something about it afterwards. */}
@@ -359,7 +389,7 @@ function Actions({
           "Save this place" wrapped onto two lines in the sidebar. */}
       <div className="grid grid-cols-[1fr_auto] gap-2">
         <SaveButton id={place.id} locale={locale} variant="full" />
-        <ShareButton title={place.name} locale={locale} />
+        <ShareButton title={branchTitle(place)} locale={locale} />
       </div>
     </div>
   )

@@ -1,3 +1,4 @@
+import { branchTitle } from '@place-map/shared'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { CategoryChips } from '@/components/category-chips'
@@ -86,7 +87,7 @@ export default async function CategoryPage({
 
   const pins = places.flatMap((place) =>
     place.location
-      ? [{ id: place.id, name: place.name, ...place.location, href: `/${lang}/p/${place.slug}` }]
+      ? [{ id: place.id, name: branchTitle(place), ...place.location, href: `/${lang}/p/${place.slug}` }]
       : [],
   )
 

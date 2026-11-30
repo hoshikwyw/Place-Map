@@ -28,6 +28,7 @@ export function IconUpload({
   remove,
   fallbackEmoji,
   description,
+  title = 'Icon image',
 }: {
   id: number
   slug: string
@@ -43,6 +44,8 @@ export function IconUpload({
   fallbackEmoji: string
   /** What having, or not having, an image means for this kind of row. */
   description: { withImage: string; withoutImage: string }
+  /** What the picture is called here - a brand's is its logo. */
+  title?: string
 }) {
   const [state, action] = useActionState(upload.bind(null, id, slug), {})
   const src = iconImage && endpoint ? `${endpoint}/${iconImage.replace(/^\/+/, '')}` : null
@@ -60,7 +63,7 @@ export function IconUpload({
         </span>
 
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-bold">Icon image</p>
+          <p className="text-sm font-bold">{title}</p>
           <p className="text-xs text-[var(--color-muted)]">
             {src ? description.withImage : description.withoutImage}
           </p>

@@ -2,11 +2,13 @@ import { Hono } from 'hono'
 import type { z } from 'zod'
 import {
   CreateAmenitySchema,
+  CreateBrandSchema,
   CreateCategorySchema,
   CreatePlaceImageSchema,
   CreatePlaceSchema,
   ReorderImagesSchema,
   UpdateAmenitySchema,
+  UpdateBrandSchema,
   UpdateCategorySchema,
   UpdatePlaceSchema,
   SUGGESTION_STATUSES,
@@ -18,7 +20,7 @@ import { db } from '../db.js'
 import { requireApiKey } from '../lib/auth.js'
 import { badRequest, fromPostgres, notFound } from '../lib/errors.js'
 import { fetchPage } from '../lib/page.js'
-import { purgeAmenities, purgeCategories, purgePlace } from '../lib/purge.js'
+import { purgeAmenities, purgeBrands, purgeCategories, purgePlace } from '../lib/purge.js'
 import { CACHE_CONTROL } from '../lib/response.js'
 import type { AppBindings, Env } from '../types.js'
 
@@ -112,6 +114,33 @@ writes.get('/admin/amenities', async (c) => {
   return c.json({ data: data ?? [] })
 })
 
+/**
+ * Every brand, hidden ones included, each with how many places point at it -
+ * live or not, since an editor needs to know a brand is still in use before
+ * trying to delete it.
+ */
+writes.get('/admin/brands', async (c) => {
+  const supabase = db(c.env)
+  const [brands, branches] = await Promise.all([
+    supabase.from('brands').select('*').order('slug', { ascending: true }),
+    supabase.from('places').select('brand_id').not('brand_id', 'is', null),
+  ])
+
+  if (brands.error) throw fromPostgres(brands.error, 'list brands')
+  if (branches.error) throw fromPostgres(branches.error, 'count branches')
+
+  const counts = new Map<number, number>()
+  for (const row of branches.data ?? []) {
+    const id = Number(row.brand_id)
+    counts.set(id, (counts.get(id) ?? 0) + 1)
+  }
+
+  noStore(c)
+  return c.json({
+    data: (brands.data ?? []).map((brand) => ({ ...brand, branch_count: counts.get(Number(brand.id)) ?? 0 })),
+  })
+})
+
 writes.get('/admin/suggestions', async (c) => {
   // The dashboard asks for one status at a time, which is also how it opens on
   // the unread ones. Ordering by the status column instead would sort it
@@ -184,11 +213,12 @@ async function purgeReviewed(
 ): Promise<void> {
   const { data } = await db(c.env)
     .from('places')
-    .select('slug')
+    .select('slug, brand_id')
     .eq('id', review.place_id)
     .maybeSingle()
 
-  await purgePlace(c.env, review.place_id, data?.slug)
+  // A branch's rating shows on its sisters' pages too, in their branch lists.
+  await purgePlace(c.env, review.place_id, data?.slug, { branch: data?.brand_id != null })
 }
 
 // ---------------------------------------------------------------- reviews
@@ -262,6 +292,7 @@ writes.get('/admin/places', async (c) => {
   const page = Math.max(1, Number(c.req.query('page') ?? 1))
   const limit = Math.min(100, Math.max(1, Number(c.req.query('limit') ?? 50)))
   const categoryId = c.req.query('category_id')
+  const brandId = c.req.query('brand_id')
   const search = c.req.query('q')?.trim()
 
   const supabase = db(c.env)
@@ -272,6 +303,7 @@ writes.get('/admin/places', async (c) => {
       .from('places')
       .select('*, images:place_images(storage_path, sort_order)', { count: 'exact' })
     if (categoryId) query = query.eq('category_id', Number(categoryId))
+    if (brandId) query = query.eq('brand_id', Number(brandId))
     // Same generated column the public search uses, so the admin list and the
     // public results agree about what a query matches.
     if (search) query = query.ilike('search_text', `%${search.replace(/[%_,()*\\]/g, '')}%`)
@@ -402,6 +434,17 @@ catalogWrites({
   purge: purgeAmenities,
 })
 
+// Deleting a brand is refused while places still point at it (on delete
+// restrict), the same as a category - see fromPostgres for the message.
+catalogWrites({
+  path: '/brands',
+  table: 'brands',
+  noun: 'brand',
+  create: CreateBrandSchema,
+  update: UpdateBrandSchema,
+  purge: purgeBrands,
+})
+
 catalogWrites({
   path: '/categories',
   table: 'categories',
@@ -419,7 +462,7 @@ writes.post('/places', async (c) => {
   const { data, error } = await db(c.env).from('places').insert(body).select().single()
   if (error) throw fromPostgres(error, 'create place')
 
-  await purgePlace(c.env, data.id, data.slug)
+  await purgePlace(c.env, data.id, data.slug, { branch: data.brand_id != null })
   noStore(c)
   return c.json({ data }, 201)
 })
@@ -431,7 +474,7 @@ writes.patch('/places/:id', async (c) => {
 
   // The old slug is cached under its own key, so it has to be purged too - a
   // rename would otherwise leave the previous URL serving the previous data.
-  const { data: before } = await supabase.from('places').select('slug').eq('id', id).maybeSingle()
+  const { data: before } = await supabase.from('places').select('slug, brand_id').eq('id', id).maybeSingle()
 
   const { data, error } = await supabase
     .from('places')
@@ -443,8 +486,11 @@ writes.patch('/places/:id', async (c) => {
   if (error) throw fromPostgres(error, 'update place')
   if (!data) throw notFound(`Place ${id} not found`)
 
-  await purgePlace(c.env, id, data.slug)
-  if (before?.slug && before.slug !== data.slug) await purgePlace(c.env, id, before.slug)
+  // Joining, leaving or moving between brands changes the sisters on both
+  // sides, so either end being a branch is enough.
+  const branch = data.brand_id != null || before?.brand_id != null
+  await purgePlace(c.env, id, data.slug, { branch })
+  if (before?.slug && before.slug !== data.slug && !branch) await purgePlace(c.env, id, before.slug)
 
   noStore(c)
   return c.json({ data })
@@ -466,7 +512,7 @@ writes.delete('/places/:id', async (c) => {
   // place_images rows cascade, but the files stay on ImageKit. Deleting them
   // there is a separate, deliberate step - an accidental delete here should be
   // recoverable from the nightly dump plus the untouched CDN.
-  await purgePlace(c.env, id, data.slug)
+  await purgePlace(c.env, id, data.slug, { branch: data.brand_id != null })
   noStore(c)
   return c.json({ data })
 })
@@ -483,7 +529,7 @@ writes.post('/places/:id/images', async (c) => {
   const body = await parseBody(c, CreatePlaceImageSchema)
   const supabase = db(c.env)
 
-  const { data: place } = await supabase.from('places').select('slug').eq('id', placeId).maybeSingle()
+  const { data: place } = await supabase.from('places').select('slug, brand_id').eq('id', placeId).maybeSingle()
   if (!place) throw notFound(`Place ${placeId} not found`)
 
   const { data, error } = await supabase
@@ -494,7 +540,8 @@ writes.post('/places/:id/images', async (c) => {
 
   if (error) throw fromPostgres(error, 'create image')
 
-  await purgePlace(c.env, placeId, place.slug)
+  // A branch's first photo is on its sisters' pages, in their branch lists.
+  await purgePlace(c.env, placeId, place.slug, { branch: place.brand_id != null })
   noStore(c)
   return c.json({ data }, 201)
 })
@@ -506,13 +553,14 @@ writes.delete('/images/:imageId', async (c) => {
     .from('place_images')
     .delete()
     .eq('id', imageId)
-    .select('id, place_id')
+    .select('id, place_id, place:places(brand_id)')
     .maybeSingle()
 
   if (error) throw fromPostgres(error, 'delete')
   if (!data) throw notFound(`Image ${imageId} not found`)
 
-  await purgePlace(c.env, data.place_id)
+  const owner = (Array.isArray(data.place) ? data.place[0] : data.place) as { brand_id: number | null } | null
+  await purgePlace(c.env, data.place_id, undefined, { branch: owner?.brand_id != null })
   noStore(c)
   return c.json({ data })
 })
@@ -548,8 +596,8 @@ writes.patch('/places/:id/images/reorder', async (c) => {
     if (error) throw fromPostgres(error, 'reorder')
   }
 
-  const { data: place } = await supabase.from('places').select('slug').eq('id', placeId).maybeSingle()
-  await purgePlace(c.env, placeId, place?.slug)
+  const { data: place } = await supabase.from('places').select('slug, brand_id').eq('id', placeId).maybeSingle()
+  await purgePlace(c.env, placeId, place?.slug, { branch: place?.brand_id != null })
 
   noStore(c)
   return c.json({ data: { image_ids } })

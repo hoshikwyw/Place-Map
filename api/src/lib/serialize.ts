@@ -2,9 +2,11 @@ import {
   PRICE_CURRENCY,
   PlaceLinkSchema,
   type Amenity,
+  type BrandRef,
   type Category,
   type Place,
   type PlaceImage,
+  type PlaceLink,
   type PlaceSummary,
 } from '@place-map/shared'
 import type { Env } from '../types.js'
@@ -82,10 +84,50 @@ export function toAmenity(env: Env, row: Row, lang: string, fallback: string): A
   }
 }
 
-function base(env: Env, row: Row, lang: string, fallback: string) {
+/** Stored as jsonb, so a hand-edited row could hold anything: keep the usable entries. */
+function toLinks(value: unknown): PlaceLink[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((entry) => {
+    const parsed = PlaceLinkSchema.safeParse(entry)
+    return parsed.success ? [parsed.data] : []
+  })
+}
+
+/**
+ * How many live branches each brand has, keyed by brand id - see
+ * lib/brands.ts, which counts them. A brand missing from the map counts as
+ * one: the place being serialized is itself a live branch.
+ */
+export type BranchCounts = ReadonlyMap<number, number>
+
+/**
+ * The place's brand, or null. A hidden brand is treated as no brand at all:
+ * hiding it takes its name and links off every branch, while the branches
+ * themselves - real places people visit - stay listed.
+ */
+function brandOf(row: Row): Row | null {
+  const brand = one(row.brand)
+  return brand && brand.is_active !== false ? brand : null
+}
+
+function toBrandRef(env: Env, brand: Row, lang: string, fallback: string, counts?: BranchCounts): BrandRef {
+  const id = Number(brand.id)
+  const logo = brand.logo as string | null | undefined
+  return {
+    id,
+    slug: String(brand.slug),
+    name: pickText(brand.name, lang, fallback) ?? String(brand.slug),
+    logo: logo ? imageUrl(env, logo) : null,
+    branch_count: counts?.get(id) ?? 1,
+  }
+}
+
+function base(env: Env, row: Row, lang: string, fallback: string, counts?: BranchCounts) {
   const category = one(row.category)
+  const brand = brandOf(row)
   const lat = row.lat as number | null
   const lng = row.lng as number | null
+  const links = toLinks(row.links)
 
   return {
     id: Number(row.id),
@@ -94,19 +136,17 @@ function base(env: Env, row: Row, lang: string, fallback: string) {
       ? toCategory(env, category, lang, fallback)
       : { id: 0, slug: 'unknown', name: 'Unknown', icon: null, icon_image: null },
     name: pickText(row.name, lang, fallback) ?? String(row.slug),
-    description: pickText(row.description, lang, fallback),
+    brand: brand ? toBrandRef(env, brand, lang, fallback, counts) : null,
+    branch: pickText(row.branch, lang, fallback),
+    // A branch's own description, website and links win; where it has none,
+    // the brand's stand in. That is the point of a brand: the shared details
+    // are typed once, and a branch overrides only what is different there.
+    description: pickText(row.description, lang, fallback) ?? (brand ? pickText(brand.description, lang, fallback) : null),
     address: (row.address as string | null) ?? null,
     location: lat != null && lng != null ? { lat, lng } : null,
     phone: (row.phone as string | null) ?? null,
-    website: (row.website as string | null) ?? null,
-    // Stored as jsonb, so a hand-edited row could hold anything: keep the
-    // entries that are usable and drop the rest rather than failing the read.
-    links: Array.isArray(row.links)
-      ? (row.links as unknown[]).flatMap((entry) => {
-          const parsed = PlaceLinkSchema.safeParse(entry)
-          return parsed.success ? [parsed.data] : []
-        })
-      : [],
+    website: (row.website as string | null) ?? (brand ? ((brand.website as string | null) ?? null) : null),
+    links: links.length > 0 || !brand ? links : toLinks(brand.links),
     opening_hours: (row.opening_hours as Place['opening_hours']) ?? null,
     price: toPrice(row),
     // Slugs into the amenities catalog, which is fetched separately - so this
@@ -124,18 +164,36 @@ function base(env: Env, row: Row, lang: string, fallback: string) {
   }
 }
 
-export function toPlace(env: Env, row: Row, lang: string, fallback: string): Place {
+/**
+ * A full place. `branches` are its sister branches' rows, already fetched
+ * (lib/brands.ts) - this only shapes them.
+ */
+export function toPlace(
+  env: Env,
+  row: Row,
+  lang: string,
+  fallback: string,
+  counts?: BranchCounts,
+  branches: Row[] = [],
+): Place {
   return {
-    ...base(env, row, lang, fallback),
+    ...base(env, row, lang, fallback, counts),
     images: sortedImages(row).map((image) => toImage(env, image)),
+    branches: branches.map((branch) => toPlaceSummary(env, branch, lang, fallback, counts)),
   }
 }
 
 /** List rows carry only the first image - a card does not need the rest. */
-export function toPlaceSummary(env: Env, row: Row, lang: string, fallback: string): PlaceSummary {
+export function toPlaceSummary(
+  env: Env,
+  row: Row,
+  lang: string,
+  fallback: string,
+  counts?: BranchCounts,
+): PlaceSummary {
   const first = sortedImages(row)[0]
   return {
-    ...base(env, row, lang, fallback),
+    ...base(env, row, lang, fallback, counts),
     image: first ? toImage(env, first) : null,
   }
 }

@@ -23,6 +23,10 @@ function fields(form: FormData) {
     category_id: number(form, 'category_id') ?? 0,
     slug: text(form, 'slug') ?? '',
     name: localized(form, 'name') ?? {},
+    // Null, not absent, when cleared: an update must be able to turn a branch
+    // back into an independent place.
+    brand_id: number(form, 'brand_id'),
+    branch: localized(form, 'branch'),
     description: localized(form, 'description'),
     address: text(form, 'address'),
     lat: number(form, 'lat'),

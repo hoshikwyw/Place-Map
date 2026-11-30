@@ -1,8 +1,9 @@
 'use client'
 
+import Link from 'next/link'
 import { useActionState, type ReactNode } from 'react'
 import { createPlace, deletePlace, updatePlace } from '@/actions/places'
-import type { AmenityRow, CategoryRow, PlaceRow } from '@/lib/api'
+import type { AmenityRow, BrandRow, CategoryRow, PlaceRow } from '@/lib/api'
 import { CoordinateFields, DeleteButton, LocalizedField, SubmitButton } from '@/components/form-parts'
 import { OpeningHoursField } from '@/components/hours-field'
 import { LinksField } from '@/components/links-field'
@@ -15,14 +16,24 @@ export function PlaceForm({
   locales,
   categories,
   amenities,
+  brands,
   place,
+  template,
   media,
 }: {
   locales: string[]
   categories: CategoryRow[]
   /** The amenity catalog the tick boxes are built from. */
   amenities: AmenityRow[]
+  /** Every brand, for the picker - hidden ones too, so a branch keeps its own. */
+  brands: BrandRow[]
+  /** The place being edited. */
   place?: PlaceRow
+  /**
+   * A new place's starting values - "Add another branch" copies the shared
+   * details of an existing one. Ignored when editing.
+   */
+  template?: PlaceRow
   /**
    * The photos, passed in by the page so they render above the delete card:
    * the destructive action comes last on the page, after everything that is
@@ -32,6 +43,7 @@ export function PlaceForm({
 }) {
   const editing = place !== undefined
   const primary = locales[0] ?? 'en'
+  const values = place ?? template
 
   const [state, action] = useActionState(
     editing ? updatePlace.bind(null, place.id) : createPlace,
@@ -41,8 +53,20 @@ export function PlaceForm({
   return (
     <>
       <PageHeader
-        title={editing ? (place.name[primary] ?? place.slug) : 'New place'}
-        action={<BackLink href="/places">All places</BackLink>}
+        title={editing ? (place.name[primary] ?? place.slug) : template ? 'New branch' : 'New place'}
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            {editing && (
+              // A new place starting from this one's shared details. Offered on
+              // every place, not only branches: the first time a business
+              // opens a second location is exactly when this is wanted.
+              <Link href={`/places/new?from=${place.id}`} className="btn btn-secondary">
+                Add another branch
+              </Link>
+            )}
+            <BackLink href="/places">All places</BackLink>
+          </div>
+        }
       />
 
       {/* A plain surface, not <Card>: Card clips its overflow, and a clipped
@@ -54,7 +78,7 @@ export function PlaceForm({
               name="name"
               label="Name"
               locales={locales}
-              values={place?.name}
+              values={values?.name}
               required
             />
 
@@ -63,7 +87,7 @@ export function PlaceForm({
                 <Select
                   name="category_id"
                   aria-label="Category"
-                  defaultValue={place?.category_id ? String(place.category_id) : ''}
+                  defaultValue={values?.category_id ? String(values.category_id) : ''}
                   placeholder="Choose…"
                   options={categories.map((category) => ({
                     value: String(category.id),
@@ -73,7 +97,7 @@ export function PlaceForm({
               </Field>
 
               <Field label="Slug" hint="Lowercase with hyphens">
-                <Input name="slug" defaultValue={place?.slug ?? ''} required pattern="[a-z0-9]+(-[a-z0-9]+)*" />
+                <Input name="slug" defaultValue={values?.slug ?? ''} required pattern="[a-z0-9]+(-[a-z0-9]+)*" />
               </Field>
             </div>
 
@@ -81,69 +105,98 @@ export function PlaceForm({
               name="description"
               label="Description"
               locales={locales}
-              values={place?.description}
+              values={values?.description}
               multiline
             />
           </FormSection>
 
-          <FormSection title="Location" hint="Paste a map link to fill the coordinates.">
-            <Field label="Address">
-              <Input name="address" defaultValue={place?.address ?? ''} />
+          <FormSection
+            title="Brand"
+            hint="For a business with more than one location. A branch shows the brand's description, website and links wherever it has none of its own."
+          >
+            <Field label="Brand">
+              <Select
+                name="brand_id"
+                aria-label="Brand"
+                defaultValue={values?.brand_id ? String(values.brand_id) : ''}
+                placeholder="None - an independent place"
+                options={brands.map((brand) => ({
+                  value: String(brand.id),
+                  label: (brand.name[primary] ?? brand.slug) + (brand.is_active ? '' : ' (hidden)'),
+                }))}
+              />
             </Field>
 
-            <CoordinateFields lat={place?.lat} lng={place?.lng} />
+            <LocalizedField
+              name="branch"
+              label="Branch name"
+              locales={locales}
+              values={values?.branch}
+            />
+            <p className="-mt-2 text-xs text-[var(--color-muted)]">
+              Which location this is - &ldquo;Junction City&rdquo;, &ldquo;Sanchaung&rdquo;. Shown after the name:
+              Shwe Ba · Junction City.
+            </p>
+          </FormSection>
+
+          <FormSection title="Location" hint="Paste a map link to fill the coordinates.">
+            <Field label="Address">
+              <Input name="address" defaultValue={values?.address ?? ''} />
+            </Field>
+
+            <CoordinateFields lat={values?.lat} lng={values?.lng} />
           </FormSection>
 
           <FormSection title="Contact">
             <div className="grid grid-cols-2 gap-3">
               <Field label="Phone">
-                <Input name="phone" defaultValue={place?.phone ?? ''} placeholder="+959123456789" />
+                <Input name="phone" defaultValue={values?.phone ?? ''} placeholder="+959123456789" />
               </Field>
               <Field label="Website">
                 <Input
                   name="website"
                   type="url"
-                  defaultValue={place?.website ?? ''}
+                  defaultValue={values?.website ?? ''}
                   placeholder="https://…"
                 />
               </Field>
             </div>
 
-            <LinksField links={place?.links} />
+            <LinksField links={values?.links} />
           </FormSection>
 
           <FormSection title="Price and rating">
             <PriceField
-              level={place?.price_level}
-              min={place?.price_min}
-              max={place?.price_max}
+              level={values?.price_level}
+              min={values?.price_min}
+              max={values?.price_max}
             />
 
             <div className="grid grid-cols-2 gap-3">
               <Field label="Rating" hint="0-5, one decimal. Blank means unrated.">
-                <Input name="rating" type="number" min={0} max={5} step="0.1" defaultValue={place?.rating ?? ''} />
+                <Input name="rating" type="number" min={0} max={5} step="0.1" defaultValue={values?.rating ?? ''} />
               </Field>
               <Field label="Ratings counted" hint="Shown beside the rating, as (128)">
-                <Input name="rating_count" type="number" min={0} step="1" defaultValue={place?.rating_count ?? 0} />
+                <Input name="rating_count" type="number" min={0} step="1" defaultValue={values?.rating_count ?? 0} />
               </Field>
             </div>
           </FormSection>
 
           <FormSection title="Amenities and hours">
-            <AmenitiesField catalog={amenities} amenities={place?.amenities} locale={locales[0] ?? 'en'} />
+            <AmenitiesField catalog={amenities} amenities={values?.amenities} locale={locales[0] ?? 'en'} />
 
-            <OpeningHoursField hours={place?.opening_hours} />
+            <OpeningHoursField hours={values?.opening_hours} />
           </FormSection>
 
           <FormSection title="Visibility">
             <div className="flex items-end gap-6">
               <Field label="Sort order" hint="Lower comes first">
-                <Input name="sort_order" type="number" defaultValue={place?.sort_order ?? 0} />
+                <Input name="sort_order" type="number" defaultValue={values?.sort_order ?? 0} />
               </Field>
               <Checkbox
                 name="is_active"
                 label="Visible to the public"
-                defaultChecked={place?.is_active ?? true}
+                defaultChecked={values?.is_active ?? true}
               />
             </div>
           </FormSection>

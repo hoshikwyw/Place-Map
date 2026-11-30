@@ -41,11 +41,33 @@ export interface AmenityRow {
   is_active: boolean
 }
 
+/**
+ * A business with several locations, raw. Its branches are places whose
+ * brand_id points here.
+ */
+export interface BrandRow {
+  id: number
+  slug: string
+  name: Record<string, string>
+  description: Record<string, string> | null
+  /** Storage path of an uploaded logo, or null. */
+  logo: string | null
+  website: string | null
+  links: PlaceLink[]
+  is_active: boolean
+  /** How many places point at this brand, hidden ones included. */
+  branch_count: number
+}
+
 export interface PlaceRow {
   id: number
   category_id: number
   slug: string
   name: Record<string, string>
+  /** The brand this place is a branch of, or null. */
+  brand_id?: number | null
+  /** The branch's own name, e.g. {"en": "Junction City"}. */
+  branch?: Record<string, string> | null
   description: Record<string, string> | null
   address: string | null
   lat: number | null
@@ -170,12 +192,15 @@ export async function listAllPlaces(): Promise<PlaceRow[]> {
 
 export async function listPlaces(options: {
   categoryId?: number
+  /** Only the branches of this brand. */
+  brandId?: number
   query?: string
   page?: number
   limit?: number
 } = {}): Promise<{ data: PlaceRow[]; meta: Meta }> {
   const params = new URLSearchParams()
   if (options.categoryId) params.set('category_id', String(options.categoryId))
+  if (options.brandId) params.set('brand_id', String(options.brandId))
   if (options.query) params.set('q', options.query)
   params.set('page', String(options.page ?? 1))
   params.set('limit', String(options.limit ?? 50))
@@ -205,6 +230,17 @@ export const updateCategory = (id: number, body: unknown) =>
 
 export const deleteCategory = (id: number) =>
   request<CategoryRow>(`/v1/categories/${id}`, { method: 'DELETE' })
+
+export const listBrands = () => request<BrandRow[]>('/v1/admin/brands')
+
+export const createBrand = (body: unknown) =>
+  request<BrandRow>('/v1/brands', { method: 'POST', body: JSON.stringify(body) })
+
+export const updateBrand = (id: number, body: unknown) =>
+  request<BrandRow>(`/v1/brands/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
+
+export const deleteBrand = (id: number) =>
+  request<BrandRow>(`/v1/brands/${id}`, { method: 'DELETE' })
 
 export const listAmenities = () => request<AmenityRow[]>('/v1/admin/amenities')
 

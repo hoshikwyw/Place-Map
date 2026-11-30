@@ -6,7 +6,8 @@ import { internal, notFound } from '../lib/errors.js'
 import { applyPlaceFilters, filterKey } from '../lib/filters.js'
 import { fetchPage } from '../lib/page.js'
 import { CACHE_CONTROL, item, list, paginate } from '../lib/response.js'
-import { imageUrl, toPlace, toPlaceSummary } from '../lib/serialize.js'
+import { branchCounts, siblingBranches, toPlaceSummaries } from '../lib/brands.js'
+import { imageUrl, toPlace } from '../lib/serialize.js'
 import { parseQuery } from '../lib/validate.js'
 import type { AppBindings } from '../types.js'
 
@@ -44,7 +45,7 @@ places.get('/', async (c) => {
 
     // Places that were hidden or deleted since they were saved simply are not
     // here; the client prunes them from its own list.
-    const found = (data ?? []).map((row) => toPlaceSummary(c.env, row, lang, fallback))
+    const found = await toPlaceSummaries(c.env, data ?? [], lang, fallback)
     return list(
       c,
       found,
@@ -82,7 +83,7 @@ places.get('/', async (c) => {
     if (error) throw internal(error.message)
 
     return {
-      rows: (data ?? []).map((row) => toPlaceSummary(c.env, row, lang, fallback)),
+      rows: await toPlaceSummaries(c.env, data ?? [], lang, fallback),
       total: count ?? 0,
     }
   })
@@ -121,7 +122,12 @@ places.get('/:idOrSlug', async (c) => {
     if (error) throw internal(error.message)
     if (!data) throw notFound(`Place '${idOrSlug}' not found`)
 
-    return toPlace(c.env, data, lang, fallback)
+    // A branch lists its sisters. Cached with the place, so a branch added or
+    // hidden elsewhere is purged by brand (lib/purge.ts) rather than waiting
+    // out the five minutes.
+    const branches = await siblingBranches(c.env, data)
+    const counts = await branchCounts(c.env, [data])
+    return toPlace(c.env, data, lang, fallback, counts, branches)
   })
 
   return item(c, place)

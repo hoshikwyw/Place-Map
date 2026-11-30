@@ -80,6 +80,15 @@ const en = {
 
   about: 'About',
   onTheMap: 'On the map',
+  /** Branches: the same business at more than one location. */
+  branches: {
+    /** The section on a branch's page listing its sisters. */
+    others: 'Other branches',
+    /** Under a branch's name: "One of 3 Shwe Ba locations". */
+    oneOf: (brand: string, n: number) => `One of ${n} ${brand} locations`,
+    /** On a card, after the branch: "+2 more". */
+    more: (n: number) => `+${n} more ${n === 1 ? 'branch' : 'branches'}`,
+  },
 
   // Filters
   distance: distanceEn,
@@ -283,6 +292,11 @@ const my: Dictionary = {
 
   about: 'အကြောင်း',
   onTheMap: 'မြေပုံပေါ်တွင်',
+  branches: {
+    others: 'အခြား ဆိုင်ခွဲများ',
+    oneOf: (brand: string, n: number) => `${brand} ဆိုင်ခွဲ ${n} ခုအနက် တစ်ခု`,
+    more: (n: number) => `နောက်ထပ် ဆိုင်ခွဲ ${n} ခု`,
+  },
 
   distance: distanceMy,
   filterOpenNow: 'ယခုဖွင့်ထားသည်',

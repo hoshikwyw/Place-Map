@@ -7,7 +7,8 @@ import { applyPlaceFilters, filterKey } from '../lib/filters.js'
 import { internal, notFound } from '../lib/errors.js'
 import { fetchPage } from '../lib/page.js'
 import { list, paginate } from '../lib/response.js'
-import { toCategory, toPlaceSummary } from '../lib/serialize.js'
+import { toPlaceSummaries } from '../lib/brands.js'
+import { toCategory } from '../lib/serialize.js'
 import { parseQuery } from '../lib/validate.js'
 import type { AppBindings } from '../types.js'
 
@@ -70,7 +71,7 @@ categories.get('/:slug/places', async (c) => {
       if (error) throw internal(error.message)
 
       return {
-        rows: (data ?? []).map((row) => toPlaceSummary(c.env, row, lang, fallback)),
+        rows: await toPlaceSummaries(c.env, data ?? [], lang, fallback),
         total: count ?? 0,
       }
     },
