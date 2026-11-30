@@ -151,6 +151,17 @@ body {
   :where(.font-display):not(:lang(my)) {
     letter-spacing: -0.01em;
   }
+
+  /*
+   * Myanmar headlines are set in the Myanmar sans (Fraunces has no Myanmar),
+   * which has no italic: the browser fakes one by slanting the glyphs, which
+   * bends the stacked marks. The hero's accented phrase keeps its colour only.
+   * (Line breaking inside Myanmar words is handled in hero.tsx - CSS
+   * word-break does not reach Myanmar, which browsers break by dictionary.)
+   */
+  :where(.font-display):lang(my) em {
+    font-style: normal;
+  }
 }
 
 ::selection {

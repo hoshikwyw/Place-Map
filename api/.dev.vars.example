@@ -7,6 +7,12 @@ TELEGRAM_BOT_TOKEN=""
 TELEGRAM_WEBHOOK_SECRET=""
 ADMIN_API_KEY=""
 
+# Optional. After every write the API asks the website to drop its cached data,
+# so dashboard edits appear at once. The site's /api/revalidate URL, and the
+# same secret as the site's REVALIDATE_SECRET.
+# SITE_REVALIDATE_URL="https://your-site.vercel.app/api/revalidate"
+# SITE_REVALIDATE_SECRET=""
+
 # Development only. Points the bot at a stand-in for api.telegram.org so it can
 # be driven without a bot token - see "Local development" in the README. Leave
 # this unset whenever a real bot is pointed at this process.

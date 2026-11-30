@@ -1,16 +1,20 @@
 import type { Env } from '../types.js'
 
 /**
- * Drops cached responses after a write.
+ * Drops cached responses after a write. Two layers:
  *
- * Only KV is purged, and that is the whole story: a Worker's own responses are
- * not put in Cloudflare's edge cache automatically, so `Cache-Control` governs
- * browsers and any CDN in front of them, not something we can invalidate from
- * here. KV is the layer that spares Supabase, and it is the layer that would
- * otherwise keep serving a place the admin just edited.
+ *  - KV, the API's own optional cache. A Worker's responses are not put in
+ *    Cloudflare's edge cache automatically (and on Vercel the edge is told
+ *    not to cache them - see vercel.ts), so KV is the one layer here that
+ *    would otherwise keep serving a place the admin just edited.
+ *  - The public website's data cache, through its /api/revalidate endpoint
+ *    (SITE_REVALIDATE_URL). Without it the site kept serving its cached copy -
+ *    and because that cache is stale-while-revalidate, the first visitor after
+ *    the five minutes still got the old page, so on a quiet site a deleted
+ *    place could be listed for as long as nobody happened to look.
  *
- * Clients may still hold a copy for up to the max-age on the response (5
- * minutes for places and lists). That is a deliberate trade, not an oversight -
+ * Browsers and the app may still hold a copy for up to the max-age on the
+ * response (5 minutes for places and lists). That is a deliberate trade -
  * shortening it would push read traffic straight back onto the free tier.
  */
 
@@ -31,7 +35,36 @@ async function purgePrefix(env: Env, prefix: string): Promise<number> {
   return removed
 }
 
+/**
+ * Tells the website to drop its cached API responses. It caches everything
+ * under one tag, so there is nothing finer to say than "refresh" - for a site
+ * this size, refetching every page on its next visit costs a few requests.
+ *
+ * Never throws: like a KV failure, a missed refresh only means the site
+ * catches up when its cache expires, and failing the write over it would be
+ * worse. Bounded by a timeout so a slow or sleeping site cannot hold up the
+ * dashboard's save.
+ */
+export async function refreshSite(env: Env): Promise<void> {
+  if (!env.SITE_REVALIDATE_URL || !env.SITE_REVALIDATE_SECRET) return
+
+  try {
+    const response = await fetch(env.SITE_REVALIDATE_URL, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.SITE_REVALIDATE_SECRET}` },
+      signal: AbortSignal.timeout(5000),
+    })
+    if (!response.ok) console.error(`site refresh failed with ${response.status}`)
+  } catch (error) {
+    console.error('site refresh failed', error)
+  }
+}
+
 async function purge(env: Env, prefixes: string[]): Promise<void> {
+  await Promise.all([purgeKv(env, prefixes), refreshSite(env)])
+}
+
+async function purgeKv(env: Env, prefixes: string[]): Promise<void> {
   if (!env.CACHE) return
 
   try {

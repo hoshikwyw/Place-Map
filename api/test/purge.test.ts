@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { purgeAmenities, purgeCategories, purgePlace } from '../src/lib/purge'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { purgeAmenities, purgeCategories, purgePlace, refreshSite } from '../src/lib/purge'
 import type { Env } from '../src/types'
 
 /**
@@ -114,5 +114,70 @@ describe('purging after a write', () => {
     } as unknown as Env
 
     await expect(purgeCategories(env)).resolves.toBeUndefined()
+  })
+})
+
+/**
+ * The website's cache. Without this call a dashboard edit reached the site
+ * only when its stale-while-revalidate cache was next refreshed - on a quiet
+ * site, a deleted place stayed listed until somebody happened to visit twice.
+ */
+describe('refreshing the website after a write', () => {
+  const site = {
+    SITE_REVALIDATE_URL: 'https://site.example/api/revalidate',
+    SITE_REVALIDATE_SECRET: 's3cret',
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  function stubFetch(response: () => Promise<Response>) {
+    const calls: { url: string; init?: RequestInit }[] = []
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      calls.push({ url, init })
+      return response()
+    })
+    return calls
+  }
+
+  it('posts to the site with the shared secret on every kind of write', async () => {
+    const calls = stubFetch(async () => new Response('{}'))
+
+    await purgePlace(site as Env, 12, 'cafe-central')
+    await purgeCategories(site as Env)
+    await purgeAmenities(site as Env)
+
+    expect(calls).toHaveLength(3)
+    for (const call of calls) {
+      expect(call.url).toBe(site.SITE_REVALIDATE_URL)
+      expect(call.init?.method).toBe('POST')
+      expect(new Headers(call.init?.headers).get('Authorization')).toBe('Bearer s3cret')
+    }
+  })
+
+  it('does nothing when the site is not configured', async () => {
+    const calls = stubFetch(async () => new Response('{}'))
+
+    await refreshSite({} as Env)
+    // Half-configured is not configured: a URL without a secret would only
+    // ever be refused.
+    await refreshSite({ SITE_REVALIDATE_URL: site.SITE_REVALIDATE_URL } as Env)
+
+    expect(calls).toHaveLength(0)
+  })
+
+  it('swallows a failure rather than failing the write', async () => {
+    // A missed refresh means the site catches up within minutes; losing the
+    // edit would be worse.
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    stubFetch(async () => new Response('nope', { status: 500 }))
+    await expect(refreshSite(site as Env)).resolves.toBeUndefined()
+
+    stubFetch(async () => {
+      throw new Error('site is asleep')
+    })
+    await expect(purgePlace(site as Env, 1, 'x')).resolves.toBeUndefined()
   })
 })

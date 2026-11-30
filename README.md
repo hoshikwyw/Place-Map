@@ -1017,6 +1017,7 @@ pnpm --filter @place-map/web dev          # site on :3000, in another
 | `PLACE_MAP_API_URL` | `http://localhost:8787` in dev, the Worker URL in production |
 | `SITE_URL` | your public origin - used for canonical links and the sitemap |
 | `TIMEZONE` | the places' zone, default `Asia/Yangon` |
+| `REVALIDATE_SECRET` | optional - lets the API clear this site's cache after each write; same value as the API's `SITE_REVALIDATE_SECRET` |
 | `NEXT_PUBLIC_MAP_STYLE` | optional MapLibre style URL; defaults to OpenFreeMap |
 | `NEXT_PUBLIC_MAP_STYLE_DARK` | optional style for the dark theme; defaults to OpenFreeMap's `dark` |
 
@@ -1384,8 +1385,27 @@ pnpm --filter @place-map/scripts smoke --   --api https://place-map-api.YOURNAME
 ```
 
 Then by hand, because no script can check it: sign in to the dashboard, change
-a place, and confirm the change reaches the site within five minutes. That is
-the cache window, not a bug.
+a place, and confirm the change reaches the site.
+
+**Instant updates.** The site caches every API response for five minutes,
+stale-while-revalidate - so without help, the first visitor after the five
+minutes still sees the old page, and on a quiet site a deleted place can stay
+listed for as long as nobody happens to look. To have every write clear the
+site's cache at once, set one shared secret (`openssl rand -hex 32`) in two
+places:
+
+| Where | Variable | Value |
+|---|---|---|
+| Website project | `REVALIDATE_SECRET` | the secret |
+| API (Worker secret, or Vercel env) | `SITE_REVALIDATE_SECRET` | the same secret |
+| API | `SITE_REVALIDATE_URL` | `https://YOUR-SITE.vercel.app/api/revalidate` |
+
+Redeploy both. A dashboard edit then shows on the site on the next page load.
+Unset, nothing breaks - the site just catches up on its own.
+
+On Vercel the API also tells Vercel's CDN not to cache its responses
+(`api/src/vercel.ts`): it cached them for up to an hour, which nothing could
+purge, so a refreshed site would only have refetched the stale copy.
 
 ### 6. Backups and uptime
 

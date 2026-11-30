@@ -18,6 +18,17 @@ export interface Env {
    */
   TELEGRAM_API_BASE?: string
 
+  /**
+   * The public website's cache-refresh endpoint, e.g.
+   * https://your-site.vercel.app/api/revalidate. After every write the API
+   * calls it, so an edit in the dashboard reaches the site at once instead of
+   * whenever its five-minute cache happens to be refreshed. Optional: unset,
+   * the site catches up on its own, just later.
+   */
+  SITE_REVALIDATE_URL?: string
+  /** Shared with the website's REVALIDATE_SECRET; sent as a bearer token. */
+  SITE_REVALIDATE_SECRET?: string
+
   // Optional bindings
   CACHE?: KVNamespace
 }

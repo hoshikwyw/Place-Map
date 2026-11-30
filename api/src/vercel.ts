@@ -56,6 +56,8 @@ function readEnv(): Env {
     SUPPORTED_LANGS: process.env.SUPPORTED_LANGS ?? 'en,my',
     TIME_ZONE: process.env.TIME_ZONE ?? 'Asia/Yangon',
     TELEGRAM_API_BASE: process.env.TELEGRAM_API_BASE,
+    SITE_REVALIDATE_URL: process.env.SITE_REVALIDATE_URL,
+    SITE_REVALIDATE_SECRET: process.env.SITE_REVALIDATE_SECRET,
   } as Env
 }
 
@@ -131,7 +133,27 @@ async function handle(request: Request): Promise<Response> {
   // the cast hides nothing that could be reached at run time.
   const response = await app.fetch(request, readEnv(), ctx as unknown as ExecutionContext)
   await settle()
-  return response
+  return withoutEdgeCache(response)
+}
+
+/**
+ * Keeps Vercel's CDN from caching the API's responses.
+ *
+ * On Cloudflare a Worker's responses are not edge-cached unless it asks; on
+ * Vercel, `Cache-Control: public, max-age=300, stale-while-revalidate=3600`
+ * is cached at the edge, and nothing here can purge it. So a place deleted in
+ * the dashboard kept coming back from the CDN for up to an hour - after the
+ * website had refreshed, it simply refetched the stale copy.
+ *
+ * The edge layer is not needed: the website caches in Next's data cache and
+ * the app in its own query cache, and both are cleared or expire on their
+ * own. Vercel-CDN-Cache-Control is read by Vercel's CDN only and never
+ * forwarded, so browsers still get the ordinary Cache-Control.
+ */
+function withoutEdgeCache(response: Response): Response {
+  const headers = new Headers(response.headers)
+  headers.set('Vercel-CDN-Cache-Control', 'no-store')
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }
 
 /**
