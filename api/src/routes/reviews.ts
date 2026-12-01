@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { CreateReviewSchema } from '@place-map/shared'
-import { db } from '../db.js'
+import { db, livePlaces } from '../db.js'
 import { badRequest, internal, notFound, rateLimited } from '../lib/errors.js'
 import { REVIEWS, addressOf, tooMany } from '../lib/rate-limit.js'
 import { CACHE_CONTROL } from '../lib/response.js'
@@ -57,12 +57,7 @@ reviews.post('/', async (c) => {
   // Checked before inserting rather than leaning on the foreign key: a review
   // of a hidden or deleted place would sit in the queue looking real, and an
   // editor would have no way to tell what it was about.
-  const { data: place, error: placeError } = await supabase
-    .from('places')
-    .select('id')
-    .eq('id', review.place_id)
-    .eq('is_active', true)
-    .maybeSingle()
+  const { data: place, error: placeError } = await livePlaces(c.env).eq('id', review.place_id).maybeSingle()
 
   if (placeError) {
     console.error('review place lookup failed', placeError.message)

@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { PaginationSchema, PlaceFiltersSchema, PlaceIdsSchema } from '@place-map/shared'
-import { PLACE_COLUMNS, db } from '../db.js'
+import { PLACE_COLUMNS, db, livePlaces } from '../db.js'
 import { cacheKey, cached } from '../lib/cache.js'
 import { internal, notFound } from '../lib/errors.js'
 import { applyPlaceFilters, filterKey } from '../lib/filters.js'
@@ -113,7 +113,8 @@ places.get('/:idOrSlug', async (c) => {
   if (isImpossibleId(idOrSlug)) throw notFound(`Place '${idOrSlug}' not found`)
 
   const place = await cached(c.env, cacheKey.place(idOrSlug, lang), 300, async () => {
-    const query = db(c.env).from('places').select(PLACE_COLUMNS).eq('is_active', true)
+    // Live only: a place whose category is hidden is hidden with it.
+    const query = livePlaces(c.env, PLACE_COLUMNS)
 
     const { data, error } = await (
       isNumericId(idOrSlug) ? query.eq('id', Number(idOrSlug)) : query.eq('slug', idOrSlug)
@@ -139,7 +140,7 @@ places.get('/:idOrSlug/images', async (c) => {
   if (isImpossibleId(idOrSlug)) throw notFound(`Place '${idOrSlug}' not found`)
   const supabase = db(c.env)
 
-  const placeQuery = supabase.from('places').select('id').eq('is_active', true)
+  const placeQuery = livePlaces(c.env)
   const { data: place, error: placeError } = await (
     isNumericId(idOrSlug) ? placeQuery.eq('id', Number(idOrSlug)) : placeQuery.eq('slug', idOrSlug)
   ).maybeSingle()
@@ -189,7 +190,7 @@ places.get('/:idOrSlug/reviews', async (c) => {
   if (isImpossibleId(idOrSlug)) throw notFound(`Place '${idOrSlug}' not found`)
   const supabase = db(c.env)
 
-  const placeQuery = supabase.from('places').select('id').eq('is_active', true)
+  const placeQuery = livePlaces(c.env)
   const { data: place, error: placeError } = await (
     isNumericId(idOrSlug) ? placeQuery.eq('id', Number(idOrSlug)) : placeQuery.eq('slug', idOrSlug)
   ).maybeSingle()

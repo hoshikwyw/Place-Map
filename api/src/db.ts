@@ -43,3 +43,26 @@ export const PLACE_COLUMNS = `
   brand:brands ( ${BRAND_COLUMNS} ),
   images:place_images ( storage_path, width, height, sort_order )
 `
+
+/**
+ * Just enough of a place to ask "may a reader reach it?": its id, with the
+ * category inner-joined so `livePlace` can filter on it.
+ */
+const LIVE_PLACE_COLUMNS = 'id, category:categories!inner ( is_active )'
+
+/**
+ * The places a reader may reach - active, in an active category. The same two
+ * conditions every public list applies; a lookup of one place by id or slug
+ * has to apply them too, or hiding a category hides its places from the lists
+ * while every direct link, photo, review and bot button still opens them.
+ *
+ * Pass the select list when it is not just the id; it must inner-join the
+ * category as `category` (PLACE_COLUMNS does).
+ */
+export function livePlaces(env: Env, columns: string = LIVE_PLACE_COLUMNS) {
+  // The row type is spelled out: a select list passed as a variable is
+  // beyond what supabase-js can infer from.
+  return db(env)
+    .from('places')
+    .select<string, { id: number } & Record<string, unknown>>(columns).eq('is_active', true).eq('category.is_active', true)
+}
