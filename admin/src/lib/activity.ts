@@ -22,6 +22,10 @@ export interface ActivityGroup {
   rows: ActivityRow[]
   /** What went with them: a deleted place's photos and reviews. */
   extra: ActivityRow[]
+  /** An undo has reversed this entry: it can no longer be undone. */
+  undone: boolean
+  /** This entry is itself an undo (its rows carry undo_of). */
+  isUndo: boolean
 }
 
 /** When one write touched several tables, which one the line is about. */
@@ -53,17 +57,23 @@ export function groupActivity(rows: ActivityRow[]): ActivityGroup[] {
       op: lead.op,
       rows: main,
       extra: write.filter((row) => !main.includes(row)),
+      undone: write.some((row) => row.undone === true),
+      isUndo: write.some((row) => row.undo_of != null),
     }
 
     const previous = groups[groups.length - 1]
     if (previous && isReorder(previous) && isReorder(group) && previous.rows[0]!.place_id === group.rows[0]!.place_id) {
       previous.rows.push(...group.rows)
+      previous.undone ||= group.undone
       continue
     }
     groups.push(group)
   }
   return groups
 }
+
+/** Every row of the entry - what an undo is handed, so it all comes back together. */
+export const groupIds = (group: ActivityGroup): number[] => [...group.rows, ...group.extra].map((row) => row.id)
 
 function isReorder(group: ActivityGroup): boolean {
   return (
@@ -491,4 +501,27 @@ export function dayHeading(at: string, now = new Date()): string {
     ...(days > 300 ? { year: 'numeric' } : {}),
     timeZone: TIME_ZONE,
   }).format(new Date(at))
+}
+
+// ---------------------------------------------------------------------- undo
+
+/** The sentence with its subject filled in: "Hid Tea House" - for a toast or a question. */
+export function plainSentence(described: Described): string {
+  const [head, tail] = described.sentence.split('{}')
+  if (tail === undefined) return described.sentence
+  return `${head}${described.subjects.map((subject) => subject.label).join(', ')}${tail}`
+}
+
+/**
+ * The question to ask before an undo, or undefined when it can go ahead.
+ * Undoing an add deletes the thing - and whatever was added to it since - so
+ * that one is asked about. Every other undo puts back what was there, and can
+ * itself be undone.
+ */
+export function undoQuestion(group: ActivityGroup, described: Described): string | undefined {
+  if (group.op !== 'insert' || group.table === 'place_images') return undefined
+  const what = described.subjects.map((subject) => subject.label).join(', ')
+  return group.table === 'places'
+    ? `Undo this? It deletes ${what} again, with any photos and reviews it has.`
+    : `Undo this? It deletes ${what} again.`
 }

@@ -378,3 +378,7 @@ export const listActivity = (options: { placeId?: number; table?: ActivityTable;
   params.set('limit', String(options.limit ?? 50))
   return request<ActivityPage>(`/v1/admin/activity?${params}`)
 }
+
+/** Put back what one entry of the log changed: every row id of the entry, together. */
+export const undoActivity = (ids: number[]) =>
+  request<{ undone: number }>('/v1/activity/undo', { method: 'POST', body: JSON.stringify({ ids }) })

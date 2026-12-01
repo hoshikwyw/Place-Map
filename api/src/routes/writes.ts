@@ -19,7 +19,7 @@ import {
   UpdateReviewSchema,
   UpdateSuggestionSchema,
 } from '@place-map/shared'
-import { ACTIVITY_PAGE_MAX, ACTIVITY_TABLES } from '@place-map/shared'
+import { ACTIVITY_PAGE_MAX, ACTIVITY_TABLES, UndoActivitySchema } from '@place-map/shared'
 import type { ActivityPage, ActivityRow, ActivityTable, SuggestionStatus } from '@place-map/shared'
 import { db } from '../db.js'
 import { requireApiKey } from '../lib/auth.js'
@@ -34,7 +34,7 @@ import {
   type PlaceGap,
   type PlaceStatus,
 } from '../lib/place-gaps.js'
-import { purgeAmenities, purgeBrands, purgeCategories, purgePlace, purgePlaces } from '../lib/purge.js'
+import { purgeAmenities, purgeBrands, purgeCategories, purgeEverything, purgePlace, purgePlaces } from '../lib/purge.js'
 import { CACHE_CONTROL } from '../lib/response.js'
 import type { AppBindings, Env } from '../types.js'
 
@@ -520,13 +520,54 @@ writes.get('/admin/activity', async (c) => {
     for (const place of found ?? []) places.set(Number(place.id), place as ActivityRow['place'])
   }
 
+  // Which of these an undo has already reversed (0014_undo.sql stamps undo_of
+  // on what it writes). Before 0014 has run the column is missing: then
+  // nothing is undone yet, and the log itself must still show.
+  const undone = new Set<number>()
+  if (entries.length > 0) {
+    const { data: undos, error: undoError } = await supabase
+      .from('activity')
+      .select('undo_of')
+      .in('undo_of', entries.map((row) => row.id))
+    if (!undoError) for (const undo of undos ?? []) undone.add(Number(undo.undo_of))
+  }
+
   noStore(c)
   return c.json({
     data: {
-      entries: entries.map((row) => ({ ...row, place: row.place_id != null ? (places.get(Number(row.place_id)) ?? null) : null })),
+      entries: entries.map((row) => ({
+        ...row,
+        place: row.place_id != null ? (places.get(Number(row.place_id)) ?? null) : null,
+        undone: undone.has(Number(row.id)),
+      })),
       next,
     } satisfies ActivityPage,
   })
+})
+
+// POST /v1/activity/undo - put back what one entry of the log changed.
+//
+// The work is one database function (db/migrations/0014_undo.sql), so the
+// rows of the entry - a place and the photos deleted with it - come back
+// together or not at all. It refuses, rather than overwrite, anything changed
+// again since.
+writes.post('/activity/undo', async (c) => {
+  const { ids } = await parseBody(c, UndoActivitySchema)
+
+  const { data, error } = await db(c.env).rpc('undo_activity', { entry_ids: ids })
+  if (error) {
+    // The function's own refusals carry a message written for a person.
+    if (error.code === 'PM404') throw notFound(error.message)
+    if (error.code === 'PM400' || error.code === 'PM409') throw badRequest(error.message)
+    if (error.code === '23505') throw badRequest('It can’t come back: its web address (slug) is now used by something else')
+    if (error.code === '23503') throw badRequest('It can’t come back: something it belonged to has been deleted since')
+    throw fromPostgres(error, 'undo')
+  }
+
+  // An undo can touch any table, so every cached list may be stale.
+  await purgeEverything(c.env)
+  noStore(c)
+  return c.json({ data: { undone: Number(data ?? 0) } })
 })
 
 writes.get('/admin/places/:id', async (c) => {

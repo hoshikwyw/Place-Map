@@ -34,6 +34,7 @@ import {
   UpdateCategorySchema,
   UpdatePlaceSchema,
   BulkUpdatePlacesSchema,
+  UndoActivitySchema,
 } from '@place-map/shared'
 import type { Env } from './types.js'
 
@@ -1053,6 +1054,22 @@ const paths = {
     },
   },
 
+  '/v1/activity/undo': {
+    post: {
+      tags: ['Admin: reads'],
+      operationId: 'undoActivity',
+      summary: 'Put back what one entry of the activity log changed',
+      description:
+        'Pass every row id of the entry (all rows sharing its `at`). Updates get their old values back, deleted rows are inserted again with their old ids (a deleted place comes back with its photos and reviews), and inserted rows are deleted - all in one transaction, or nothing. Refused with a message if any of the rows was changed again afterwards, or the entry was already undone. The undo is itself logged, so it can be undone too.',
+      security: ADMIN,
+      requestBody: requestBody('UndoActivity', { ids: [214, 213, 212] }),
+      responses: {
+        '200': json('How many rows were reversed.', itemOf({ type: 'object', properties: { undone: { type: 'integer' } } })),
+        ...errors('400', '401', '404'),
+      },
+    },
+  },
+
   '/v1/admin/places/{id}': {
     get: {
       tags: ['Admin: reads'],
@@ -1173,6 +1190,7 @@ export function openApiSpec(env: Env): Json {
         CreatePlace: schema(CreatePlaceSchema, 'input'),
         UpdatePlace: schema(UpdatePlaceSchema, 'input'),
         BulkUpdatePlaces: schema(BulkUpdatePlacesSchema, 'input'),
+        UndoActivity: schema(UndoActivitySchema, 'input'),
         CreatePlaceImage: schema(CreatePlaceImageSchema, 'input'),
         ReorderImages: schema(ReorderImagesSchema, 'input'),
         Review: schema(ReviewSchema, 'output'),

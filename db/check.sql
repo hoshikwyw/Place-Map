@@ -98,7 +98,11 @@ with expected (migration, file, kind, parent, object, why) as (values
   ('0013_activity', '0013_activity.sql', 'trigger',  'amenities',    'amenities_activity',    'Records amenity edits'),
   ('0013_activity', '0013_activity.sql', 'trigger',  'place_images', 'place_images_activity', 'Records photos added, removed and reordered'),
   ('0013_activity', '0013_activity.sql', 'trigger',  'reviews',      'reviews_activity',      'Records reviews published, hidden and deleted'),
-  ('0013_activity', '0013_activity.sql', 'trigger',  'suggestions',  'suggestions_activity',  'Records suggestions marked and deleted')
+  ('0013_activity', '0013_activity.sql', 'trigger',  'suggestions',  'suggestions_activity',  'Records suggestions marked and deleted'),
+
+  -- 0014_undo
+  ('0014_undo', '0014_undo.sql', 'column',   'activity', 'undo_of',       'Which change an undo reversed'),
+  ('0014_undo', '0014_undo.sql', 'function', '-',        'undo_activity', 'Puts back what a logged change did')
 ),
 
 found as (

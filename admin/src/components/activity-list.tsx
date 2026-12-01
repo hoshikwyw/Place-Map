@@ -1,6 +1,8 @@
 import Link from 'next/link'
-import { describe, exactTime, when, type ActivityGroup, type Described, type Lookup, type Subject } from '@/lib/activity'
-import { Card } from './ui'
+import { describe, exactTime, groupIds, plainSentence, undoQuestion, when, type ActivityGroup, type Described, type Lookup, type Subject } from '@/lib/activity'
+import { undoEntry } from '@/actions/activity'
+import { UndoButton } from './undo-button'
+import { Badge, Card } from './ui'
 
 /**
  * Entries of the activity log, one per write: what was done, to what, when,
@@ -58,6 +60,7 @@ function Entry({ group, described, now }: { group: ActivityGroup; described: Des
             described.sentence.replace(/\s*(of|to|from|about)?\s*\{\}/, '')
           )}
           {described.note && <span className="text-[var(--color-muted)]"> {described.note}</span>}
+          {group.isUndo && <span className="text-[var(--color-muted)]"> (undo)</span>}
         </p>
 
         {listed.length > 0 && (
@@ -114,13 +117,26 @@ function Entry({ group, described, now }: { group: ActivityGroup; described: Des
         )}
       </div>
 
-      <time
-        dateTime={group.at}
-        title={exactTime(group.at)}
-        className="mt-1 shrink-0 text-xs whitespace-nowrap text-[var(--color-muted)]"
-      >
-        {when(group.at, now)}
-      </time>
+      <div className="flex shrink-0 flex-col items-end gap-1.5">
+        <time
+          dateTime={group.at}
+          title={exactTime(group.at)}
+          className="mt-1 text-xs whitespace-nowrap text-[var(--color-muted)]"
+        >
+          {when(group.at, now)}
+        </time>
+        {group.undone ? (
+          <Badge>undone</Badge>
+        ) : (
+          // Undoing an undo puts the change back: say so.
+          <UndoButton
+            action={undoEntry.bind(null, groupIds(group), plainSentence(described), group.isUndo)}
+            confirm={undoQuestion(group, described)}
+            label={`${group.isUndo ? 'Redo' : 'Undo'}: ${plainSentence(described)}`}
+            redo={group.isUndo}
+          />
+        )}
+      </div>
     </li>
   )
 }

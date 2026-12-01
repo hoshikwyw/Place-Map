@@ -50,6 +50,7 @@ vi.mock('next/cache', () => ({ revalidatePath: () => {} }))
 const PUBLIC = new Set(['signIn', 'signOut'])
 
 const MODULES = {
+  activity: () => import('@/actions/activity'),
   amenities: () => import('@/actions/amenities'),
   brands: () => import('@/actions/brands'),
   'map-link': () => import('@/actions/map-link'),
@@ -412,5 +413,44 @@ describe('the bulk bars on the inboxes', () => {
     expect((await bulkReviews({}, formWith('approve'))).error).toBeTruthy()
     expect((await bulkSuggestions({}, formWith('archived'))).error).toBeTruthy()
     expect(sent).toHaveLength(0)
+  })
+})
+
+describe('undo on the activity log', () => {
+  let sent: { method: string; url: string; body?: unknown }[] = []
+  let answer: Response
+
+  beforeEach(async () => {
+    const { signIn } = await import('@/actions/auth')
+    const login = new FormData()
+    login.set('password', 'correct-horse-battery-staple')
+    await signIn({}, login).catch(() => {})
+    jar.delete('place-map-flash')
+
+    sent = []
+    answer = Response.json({ data: { undone: 3 } })
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      sent.push({ method: init?.method ?? 'GET', url: String(input), body: init?.body ? JSON.parse(String(init.body)) : undefined })
+      return answer
+    })
+  })
+
+  const toast = () => JSON.parse(jar.get('place-map-flash') ?? 'null')
+
+  it('sends every row of the entry in one request, and says what was undone', async () => {
+    const { undoEntry } = await import('@/actions/activity')
+    await undoEntry([9, 8, 7], 'Hid 3 places')
+    expect(sent).toEqual([{ method: 'POST', url: 'https://api.test/v1/activity/undo', body: { ids: [9, 8, 7] } }])
+    expect(toast()).toMatchObject({ type: 'success', title: 'Undone', description: 'Hid 3 places' })
+  })
+
+  it('shows the database’s refusal as it was written', async () => {
+    answer = Response.json(
+      { error: { code: 'bad_request', message: 'It was changed again afterwards - undo the newer change first' } },
+      { status: 400 },
+    )
+    const { undoEntry } = await import('@/actions/activity')
+    await undoEntry([5], 'Edited Tea House')
+    expect(toast()).toMatchObject({ type: 'error', title: 'It was changed again afterwards - undo the newer change first' })
   })
 })

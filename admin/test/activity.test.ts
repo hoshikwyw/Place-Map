@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ActivityRow } from '@place-map/shared'
-import { dayHeading, describe as describeGroup, fieldChanges, groupActivity, when, type Lookup } from '@/lib/activity'
+import { dayHeading, describe as describeGroup, fieldChanges, groupActivity, groupIds, plainSentence, undoQuestion, when, type Lookup } from '@/lib/activity'
 
 const lookup: Lookup = {
   primary: 'en',
@@ -171,5 +171,40 @@ describe('time', () => {
     // 17:40 UTC on 30 Nov is already 1 Dec in Yangon (+06:30).
     expect(dayHeading('2026-11-30T17:40:00Z', now)).toBe('Today')
     expect(dayHeading('2026-11-30T10:00:00Z', now)).toBe('Yesterday')
+  })
+})
+
+describe('undo', () => {
+  it('hands over every row of an entry, cascaded ones included', () => {
+    const [group] = groupActivity([
+      row({ id: 50, at: 'x', op: 'delete' }),
+      row({ id: 49, at: 'x', op: 'delete', table_name: 'place_images' }),
+    ])
+    expect(groupIds(group!)).toEqual([50, 49])
+  })
+
+  it('knows an entry already undone, and one that is itself an undo', () => {
+    const [undone, isUndo] = groupActivity([
+      row({ at: 'a', undone: true }),
+      row({ at: 'b', undo_of: 12 }),
+    ])
+    expect(undone).toMatchObject({ undone: true, isUndo: false })
+    expect(isUndo).toMatchObject({ undone: false, isUndo: true })
+  })
+
+  it('asks first only when undoing deletes something', () => {
+    const ask = (partial: Partial<ActivityRow>) => {
+      const [group] = groupActivity([row(partial)])
+      return undoQuestion(group!, describeGroup(group!, lookup))
+    }
+    expect(ask({ op: 'insert' })).toBe('Undo this? It deletes Tea House again, with any photos and reviews it has.')
+    expect(ask({ op: 'insert', table_name: 'place_images' })).toBeUndefined()
+    expect(ask({ op: 'delete' })).toBeUndefined()
+    expect(ask({ after: { is_active: false } })).toBeUndefined()
+  })
+
+  it('fills the subject into the sentence for the toast', () => {
+    const [group] = groupActivity([row({ after: { is_active: false } })])
+    expect(plainSentence(describeGroup(group!, lookup))).toBe('Hid Tea House')
   })
 })

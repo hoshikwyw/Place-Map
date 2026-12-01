@@ -33,13 +33,28 @@ const row = (id: number, at: string, placeId: number | null = null) => ({
 
 let asked: string[] = []
 let activity: ReturnType<typeof row>[] = []
+/** Rows an undo wrote: what `?undo_of=in.(...)` finds. */
+let undos: { undo_of: number }[] = []
+/** What the undo_activity function answers: a count, or a Postgres error. */
+let rpc: { status: number; body: unknown } = { status: 200, body: 1 }
+let rpcBodies: unknown[] = []
 
 beforeEach(() => {
   asked = []
   activity = []
-  vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+  undos = []
+  rpc = { status: 200, body: 1 }
+  rpcBodies = []
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input))
     asked.push(url.pathname + decodeURIComponent(url.search))
+    if (url.pathname === '/rest/v1/rpc/undo_activity') {
+      rpcBodies.push(JSON.parse(String(init?.body)))
+      return Response.json(rpc.body, { status: rpc.status })
+    }
+    if (url.pathname === '/rest/v1/activity' && url.searchParams.has('undo_of')) {
+      return Response.json(undos)
+    }
     if (url.pathname === '/rest/v1/activity') {
       const limit = Number(url.searchParams.get('limit'))
       return Response.json(activity.slice(0, limit))
@@ -120,5 +135,67 @@ describe('GET /v1/admin/activity', () => {
     activity = [{ ...row(1, 't1'), table_name: 'brands' }]
     await get()
     expect(asked.some((path) => path.startsWith('/rest/v1/places'))).toBe(false)
+  })
+})
+
+describe('undone entries', () => {
+  it('marks the rows an undo has reversed', async () => {
+    activity = [row(3, 't3'), row(2, 't2')]
+    undos = [{ undo_of: 2 }]
+    const { data } = (await (await get()).json()) as { data: { entries: { id: number; undone: boolean }[] } }
+    expect(data.entries.map((entry) => [entry.id, entry.undone])).toEqual([
+      [3, false],
+      [2, true],
+    ])
+    expect(asked.some((path) => path.includes('undo_of=in.(3,2)'))).toBe(true)
+  })
+})
+
+describe('POST /v1/activity/undo', () => {
+  const undo = (body: unknown, key = 'key') =>
+    worker.fetch(
+      new Request('https://api.test/v1/activity/undo', {
+        method: 'POST',
+        headers: { 'X-API-Key': key, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+      env,
+      ctx,
+    )
+
+  it('needs the key', async () => {
+    expect((await undo({ ids: [1] }, 'wrong')).status).toBe(401)
+    expect(rpcBodies).toHaveLength(0)
+  })
+
+  it('refuses no ids, or the same id twice, before the database', async () => {
+    expect((await undo({ ids: [] })).status).toBe(400)
+    expect((await undo({ ids: [1, 1] })).status).toBe(400)
+    expect(rpcBodies).toHaveLength(0)
+  })
+
+  it('hands every id of the entry to the database function at once', async () => {
+    rpc = { status: 200, body: 3 }
+    const response = await undo({ ids: [9, 8, 7] })
+    expect(response.status).toBe(200)
+    expect(rpcBodies).toEqual([{ entry_ids: [9, 8, 7] }])
+    expect(((await response.json()) as { data: { undone: number } }).data.undone).toBe(3)
+  })
+
+  it('passes on the function’s own refusals, in its words', async () => {
+    rpc = { status: 400, body: { code: 'PM409', message: 'It was changed again afterwards - undo the newer change first' } }
+    const refused = await undo({ ids: [5] })
+    expect(refused.status).toBe(400)
+    expect(((await refused.json()) as { error: { message: string } }).error.message).toContain('changed again')
+
+    rpc = { status: 400, body: { code: 'PM404', message: 'That change is no longer in the log' } }
+    expect((await undo({ ids: [5] })).status).toBe(404)
+  })
+
+  it('explains a slug taken since, instead of a bare constraint error', async () => {
+    rpc = { status: 409, body: { code: '23505', message: 'duplicate key value violates unique constraint "places_slug_key"' } }
+    const refused = await undo({ ids: [5] })
+    expect(refused.status).toBe(400)
+    expect(((await refused.json()) as { error: { message: string } }).error.message).toContain('web address')
   })
 })

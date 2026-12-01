@@ -135,3 +135,12 @@ export function purgeBrands(env: Env): Promise<void> {
 export function purgePlaces(env: Env): Promise<void> {
   return purge(env, ['v1:place:', 'v1:category:', 'v1:places:', 'v1:brand:'])
 }
+
+/**
+ * An undo (POST /v1/activity/undo) may put back anything - a category, a
+ * brand, a place and its photos - so every cached read goes, in one pass and
+ * with one site refresh.
+ */
+export function purgeEverything(env: Env): Promise<void> {
+  return purge(env, ['v1:categories:', 'v1:category:', 'v1:places:', 'v1:place:', 'v1:brand:', 'v1:amenities:'])
+}
