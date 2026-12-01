@@ -24,6 +24,15 @@ import { db } from '../db.js'
 import { requireApiKey } from '../lib/auth.js'
 import { badRequest, fromPostgres, notFound } from '../lib/errors.js'
 import { fetchPage } from '../lib/page.js'
+import {
+  GAP_EMBED,
+  applyGapFilters,
+  languages,
+  parseGap,
+  parseStatus,
+  type PlaceGap,
+  type PlaceStatus,
+} from '../lib/place-gaps.js'
 import { purgeAmenities, purgeBrands, purgeCategories, purgePlace, purgePlaces } from '../lib/purge.js'
 import { CACHE_CONTROL } from '../lib/response.js'
 import type { AppBindings, Env } from '../types.js'
@@ -363,14 +372,16 @@ writes.get('/admin/places', async (c) => {
   const categoryId = c.req.query('category_id')
   const brandId = c.req.query('brand_id')
   const search = c.req.query('q')?.trim()
+  // Hidden or live, and what is still missing - the overview's links land here.
+  const status = parseStatus(c.req.query('status'))
+  const gap = parseGap(c.env, c.req.query('missing'))
 
   const supabase = db(c.env)
   const build = (start: number, end: number) => {
     // The photos come along so the dashboard list can show a thumbnail; it
     // takes the first by sort_order, the same one the public card uses.
-    let query = supabase
-      .from('places')
-      .select('*, images:place_images(storage_path, sort_order)', { count: 'exact' })
+    let query = supabase.from('places').select(`*, ${GAP_EMBED}`, { count: 'exact' })
+    query = applyGapFilters(query, status, gap)
     if (categoryId) query = query.eq('category_id', Number(categoryId))
     if (brandId) query = query.eq('brand_id', Number(brandId))
     // Same generated column the public search uses, so the admin list and the
@@ -389,6 +400,69 @@ writes.get('/admin/places', async (c) => {
   return c.json({
     data: data ?? [],
     meta: { page, limit, total, has_more: from + limit < total },
+  })
+})
+
+// GET /v1/admin/stats - the dashboard's overview.
+//
+// Counts only (head requests), so this costs the same at ten thousand places
+// as at ten. Every number uses the same filters as the list it links to
+// (lib/place-gaps.ts), so clicking "2 without a photo" shows exactly two.
+writes.get('/admin/stats', async (c) => {
+  const supabase = db(c.env)
+
+  const count = async (build: () => PromiseLike<{ count: number | null; error: { message: string } | null }>) => {
+    const { count, error } = await build()
+    if (error) throw fromPostgres(error, 'count')
+    return count ?? 0
+  }
+  const places = (status?: PlaceStatus, gap?: PlaceGap, categoryId?: number) =>
+    count(() => {
+      let query = supabase.from('places').select(gap === 'photo' ? `id, ${GAP_EMBED}` : 'id', { count: 'exact', head: true })
+      query = applyGapFilters(query, status, gap)
+      return categoryId === undefined ? query : query.eq('category_id', categoryId)
+    })
+
+  const { data: categories, error } = await supabase
+    .from('categories')
+    .select('id, slug, name, icon, is_active')
+    .order('sort_order', { ascending: true })
+    .order('id', { ascending: true })
+  if (error) throw fromPostgres(error, 'list categories')
+
+  const langs = languages(c.env)
+  const [total, hidden, noPhoto, noMap, names, perCategory, hiddenPerCategory, brands, reviewsWaiting, suggestionsNew] =
+    await Promise.all([
+      places(),
+      places('hidden'),
+      places(undefined, 'photo'),
+      places(undefined, 'map'),
+      Promise.all(langs.map((lang) => places(undefined, `name:${lang}`))),
+      Promise.all((categories ?? []).map((category) => places(undefined, undefined, Number(category.id)))),
+      Promise.all((categories ?? []).map((category) => places('hidden', undefined, Number(category.id)))),
+      count(() => supabase.from('brands').select('id', { count: 'exact', head: true })),
+      count(() => supabase.from('reviews').select('id', { count: 'exact', head: true }).eq('is_published', false)),
+      count(() => supabase.from('suggestions').select('id', { count: 'exact', head: true }).eq('status', 'new')),
+    ])
+
+  noStore(c)
+  return c.json({
+    data: {
+      places: { total, live: total - hidden, hidden },
+      missing: {
+        photo: noPhoto,
+        map: noMap,
+        name: Object.fromEntries(langs.map((lang, index) => [lang, names[index] ?? 0])),
+      },
+      categories: (categories ?? []).map((category, index) => ({
+        ...category,
+        places: perCategory[index] ?? 0,
+        hidden: hiddenPerCategory[index] ?? 0,
+      })),
+      brands,
+      reviews_waiting: reviewsWaiting,
+      suggestions_new: suggestionsNew,
+    },
   })
 })
 

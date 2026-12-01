@@ -195,11 +195,17 @@ export async function listPlaces(options: {
   /** Only the branches of this brand. */
   brandId?: number
   query?: string
+  /** Only live or only hidden places. */
+  status?: 'live' | 'hidden'
+  /** Only places still missing this: 'photo', 'map', or 'name:<locale>'. */
+  missing?: string
   page?: number
   limit?: number
 } = {}): Promise<{ data: PlaceRow[]; meta: Meta }> {
   const params = new URLSearchParams()
   if (options.categoryId) params.set('category_id', String(options.categoryId))
+  if (options.status) params.set('status', options.status)
+  if (options.missing) params.set('missing', options.missing)
   if (options.brandId) params.set('brand_id', String(options.brandId))
   if (options.query) params.set('q', options.query)
   params.set('page', String(options.page ?? 1))
@@ -215,6 +221,26 @@ export async function listPlaces(options: {
 }
 
 export const getPlace = (id: number) => request<PlaceRow>(`/v1/admin/places/${id}`)
+
+/** The overview's numbers (GET /v1/admin/stats). */
+export interface Stats {
+  places: { total: number; live: number; hidden: number }
+  missing: { photo: number; map: number; name: Record<string, number> }
+  categories: {
+    id: number
+    slug: string
+    name: Record<string, string>
+    icon: string | null
+    is_active: boolean
+    places: number
+    hidden: number
+  }[]
+  brands: number
+  reviews_waiting: number
+  suggestions_new: number
+}
+
+export const getStats = () => request<Stats>('/v1/admin/stats')
 
 export const listImages = (placeId: number) =>
   request<ImageRow[]>(`/v1/admin/places/${placeId}/images`)

@@ -21,7 +21,8 @@ export async function signIn(_state: ActionState, form: FormData): Promise<Actio
 
   await startSession()
   await flash('success', 'Signed in')
-  redirect('/places')
+  // The overview: what is waiting, and what is still missing.
+  redirect('/')
 }
 
 export async function signOut(): Promise<void> {

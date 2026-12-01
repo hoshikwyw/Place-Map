@@ -172,12 +172,12 @@ describe('signing in', () => {
     expect((await signIn({}, new FormData())).error).toBe('Wrong password')
   })
 
-  it('starts a session and lands on the places list', async () => {
+  it('starts a session and lands on the overview', async () => {
     const { signIn } = await import('@/actions/auth')
     const form = new FormData()
     form.set('password', 'correct-horse-battery-staple')
 
-    await expect(signIn({}, form)).rejects.toMatchObject({ to: '/places' })
+    await expect(signIn({}, form)).rejects.toMatchObject({ to: '/' })
     expect(jar.has('place_map_session')).toBe(true)
   })
 })

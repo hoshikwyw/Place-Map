@@ -26,7 +26,9 @@ export function NavLink({ href, children }: { href: string; children: React.Reac
       href={href}
       aria-current={active ? 'page' : undefined}
       // aria-current paints it - see .btn-ghost in globals.css.
-      className="btn btn-ghost px-3"
+      // A touch narrower on wide screens: seven tabs, the theme pair and sign
+      // out share one row there, and px-3 overran it by a few pixels.
+      className="btn btn-ghost px-3 lg:px-2.5"
     >
       {children}
     </Link>

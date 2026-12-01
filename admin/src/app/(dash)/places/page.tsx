@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { listBrands, listCategories, listPlaces } from '@/lib/api'
 import { imageUrl } from '@/lib/image-url'
 import { LOCALES } from '@/lib/form'
+import { languageName } from '@/lib/languages'
 import { bulkUpdatePlaces } from '@/actions/places'
 import { BarButton, BarDivider, BulkItem, BulkSelect } from '@/components/bulk-select'
 import { Rating } from '@/components/rating'
@@ -31,20 +32,59 @@ function SearchIcon() {
 
 const PAGE_SIZE = 50
 
+type Params = { q?: string; category?: string; page?: string; status?: string; missing?: string }
+
+/**
+ * The quick filters above the list - what the overview's numbers link to.
+ * `missing` takes the API's values: photo, map, name:<locale>.
+ */
+function quickFilters(): { label: string; status?: 'hidden'; missing?: string }[] {
+  return [
+    { label: 'Hidden', status: 'hidden' },
+    { label: 'No photo', missing: 'photo' },
+    { label: 'No map pin', missing: 'map' },
+    ...LOCALES.map((locale) => ({ label: `No ${languageName(locale)} name`, missing: `name:${locale}` })),
+  ]
+}
+
+/** Only values the API knows: anything else in the URL is dropped, not sent on as a 400. */
+function readFilters(params: Params) {
+  const status: 'live' | 'hidden' | undefined =
+    params.status === 'hidden' || params.status === 'live' ? params.status : undefined
+  const missing =
+    params.missing === 'photo' ||
+    params.missing === 'map' ||
+    LOCALES.some((locale) => params.missing === `name:${locale}`)
+      ? params.missing
+      : undefined
+  return { status, missing }
+}
+
+/** The list's URL with these filters, keeping the search and category. */
+function placesUrl(params: Params, change: Partial<Params>): string {
+  const search = new URLSearchParams()
+  for (const [key, value] of Object.entries({ q: params.q, category: params.category, status: params.status, missing: params.missing, ...change })) {
+    if (value) search.set(key, value)
+  }
+  const query = search.toString()
+  return query ? `/places?${query}` : '/places'
+}
+
 export default async function PlacesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; category?: string; page?: string }>
+  searchParams: Promise<Params>
 }) {
   const params = await searchParams
   const page = Math.max(1, Number(params.page ?? 1) || 1)
   const categoryId = params.category ? Number(params.category) : undefined
+  const { status, missing } = readFilters(params)
 
   // Brands only feed the bulk bar's picker; a failure there must not take
   // the list down with it.
   const [categories, places, brands] = await Promise.all([
     listCategories(),
-    listPlaces({ categoryId, query: params.q, page, limit: PAGE_SIZE }),
+    listPlaces({ categoryId, query: params.q, status, missing, page, limit: PAGE_SIZE }),
     listBrands().catch(() => []),
   ])
 
@@ -52,7 +92,9 @@ export default async function PlacesPage({
   const byId = new Map(categories.map((category) => [category.id, category]))
   const label = (category: (typeof categories)[number]) => category.name[primary] ?? category.slug
   const totalPages = Math.max(1, Math.ceil(places.meta.total / places.meta.limit))
-  const filtered = Boolean(params.q || params.category)
+  const filtered = Boolean(params.q || params.category || status || missing)
+  const quick = quickFilters()
+  const activeQuick = quick.find((filter) => filter.status === status && filter.missing === missing)
 
   return (
     <>
@@ -117,11 +159,45 @@ export default async function PlacesPage({
             Clear
           </Link>
         )}
+
+        {/* A search keeps the quick filter it was typed under. */}
+        {status && <input type="hidden" name="status" value={status} />}
+        {missing && <input type="hidden" name="missing" value={missing} />}
       </form>
+
+      {/* Quick filters: what still needs doing. One at a time - "hidden and no
+          photo" is two clicks on the overview, not a combination to build. */}
+      <nav aria-label="Quick filters" className="no-scrollbar -mx-4 mb-4 flex gap-2 overflow-x-auto px-4">
+        <Link
+          href={placesUrl(params, { status: undefined, missing: undefined })}
+          aria-current={!status && !missing ? 'page' : undefined}
+          className="btn btn-ghost btn-tab h-9 shrink-0 px-3.5 text-sm"
+        >
+          All
+        </Link>
+        {quick.map((filter) => (
+          <Link
+            key={filter.label}
+            href={placesUrl(params, { status: filter.status, missing: filter.missing })}
+            aria-current={filter === activeQuick ? 'page' : undefined}
+            className="btn btn-ghost btn-tab h-9 shrink-0 px-3.5 text-sm"
+          >
+            {filter.label}
+          </Link>
+        ))}
+      </nav>
 
       {places.data.length === 0 ? (
         <Card>
-          <Empty>{params.q ? `Nothing matches “${params.q}”.` : 'No places yet.'}</Empty>
+          <Empty>
+            {params.q
+              ? `Nothing matches “${params.q}”.`
+              : activeQuick && activeQuick.missing
+                ? `Nothing left here - every place has it. 🎉`
+                : activeQuick
+                  ? 'No hidden places.'
+                  : 'No places yet.'}
+          </Empty>
         </Card>
       ) : (
         <BulkSelect
@@ -227,20 +303,15 @@ function PageLink({
   disabled,
   children,
 }: {
-  params: { q?: string; category?: string }
+  params: Params
   page: number
   disabled: boolean
   children: React.ReactNode
 }) {
   if (disabled) return <span className="text-[var(--color-muted)] opacity-50">{children}</span>
 
-  const search = new URLSearchParams()
-  if (params.q) search.set('q', params.q)
-  if (params.category) search.set('category', params.category)
-  search.set('page', String(page))
-
   return (
-    <Link href={`/places?${search}`} className="hover:underline">
+    <Link href={placesUrl(params, { page: String(page) })} className="hover:underline">
       {children}
     </Link>
   )

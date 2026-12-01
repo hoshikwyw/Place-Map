@@ -197,3 +197,41 @@ export function Spinner({ className = 'size-4' }: { className?: string }) {
     </svg>
   )
 }
+
+/** The overview: groups of number tiles, then the per-category bars. */
+export function OverviewSkeleton() {
+  const tiles = (count: number, columns: string) => (
+    <div className={`grid gap-3 ${columns}`}>
+      {Array.from({ length: count }, (_, index) => (
+        <div key={index} className="flex items-center gap-4 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-4">
+          <Bone className="size-11 shrink-0 rounded-full" />
+          <Bone className="h-4 flex-1 rounded" />
+        </div>
+      ))}
+    </div>
+  )
+  return (
+    <Loading>
+      <Header title="Overview" />
+      <div className="space-y-8">
+        <div className="space-y-3">
+          <Bone className="h-4 w-36 rounded" />
+          {tiles(2, 'sm:grid-cols-2')}
+        </div>
+        <div className="space-y-3">
+          <Bone className="h-4 w-28 rounded" />
+          {tiles(5, 'sm:grid-cols-2 lg:grid-cols-3')}
+        </div>
+        <div className="surface space-y-4 p-5">
+          {Array.from({ length: 5 }, (_, index) => (
+            <div key={index} className="flex items-center gap-3">
+              <Bone className="size-7 shrink-0 rounded-md" />
+              <Bone className="h-4 w-36 shrink-0 rounded" />
+              <Bone className="h-2 flex-1 rounded-full" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </Loading>
+  )
+}

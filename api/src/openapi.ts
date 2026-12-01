@@ -954,10 +954,53 @@ const paths = {
       parameters: [
         { name: 'category_id', in: 'query', required: false, schema: { type: 'integer' } },
         { name: 'q', in: 'query', required: false, description: 'Search across every language.', schema: { type: 'string' } },
+        { name: 'status', in: 'query', required: false, description: 'Only live or only hidden places.', schema: { type: 'string', enum: ['live', 'hidden'] } },
+        {
+          name: 'missing',
+          in: 'query',
+          required: false,
+          description: 'Only places still missing something: `photo`, `map` (no pin), or `name:<language>` (no name in that language).',
+          schema: { type: 'string', example: 'name:my' },
+        },
         p('Page'),
         { name: 'limit', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: 100, default: 50 } },
       ],
-      responses: { '200': json('Raw rows.', listOf(ref('PlaceRow'))), ...errors('401') },
+      responses: { '200': json('Raw rows.', listOf(ref('PlaceRow'))), ...errors('400', '401') },
+    },
+  },
+
+  '/v1/admin/stats': {
+    get: {
+      tags: ['Admin: reads'],
+      operationId: 'adminStats',
+      summary: 'The numbers on the dashboard overview',
+      description:
+        'Places in total, live and hidden; how many lack a photo, a map pin or a name in each language; places per category; brands; reviews waiting and unread suggestions. Each count uses the same filter as `/v1/admin/places`, so it matches the list it links to.',
+      security: ADMIN,
+      responses: {
+        '200': json(
+          'The counts.',
+          itemOf({
+            type: 'object',
+            properties: {
+              places: { type: 'object', properties: { total: { type: 'integer' }, live: { type: 'integer' }, hidden: { type: 'integer' } } },
+              missing: {
+                type: 'object',
+                properties: {
+                  photo: { type: 'integer' },
+                  map: { type: 'integer' },
+                  name: { type: 'object', additionalProperties: { type: 'integer' } },
+                },
+              },
+              categories: { type: 'array', items: { type: 'object' } },
+              brands: { type: 'integer' },
+              reviews_waiting: { type: 'integer' },
+              suggestions_new: { type: 'integer' },
+            },
+          }),
+        ),
+        ...errors('401'),
+      },
     },
   },
 

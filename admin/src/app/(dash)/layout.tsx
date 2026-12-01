@@ -54,7 +54,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         */}
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-2 px-4 pt-3 lg:flex-nowrap lg:py-3">
           <Link
-            href="/places"
+            href="/"
             className="mr-2 flex shrink-0 items-center gap-2 font-bold tracking-tight lg:mr-4"
           >
             <Logo size={30} />
@@ -71,6 +71,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
             aria-label="Sections"
             className="no-scrollbar order-last -mx-4 mt-2 flex w-[calc(100%+2rem)] gap-1 overflow-x-auto px-4 pb-2 lg:order-none lg:mx-0 lg:mt-0 lg:w-auto lg:overflow-visible lg:px-0 lg:pb-0"
           >
+            <NavLink href="/">Home</NavLink>
             <NavLink href="/places">Places</NavLink>
             <NavLink href="/brands">Brands</NavLink>
             <NavLink href="/categories">Categories</NavLink>
