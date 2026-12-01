@@ -234,7 +234,13 @@ export function PlaceForm({
             &ldquo;visible&rdquo; hides it from the bot and the site without losing anything.
           </p>
           <form action={deletePlace.bind(null, place.id)}>
-            <DeleteButton confirm={`Delete "${place.slug}"? This cannot be undone.`} />
+            <DeleteButton
+              confirm={{
+                title: `Delete '${place.name[primary] ?? place.slug}'?`,
+                message: 'Its photos and reviews go with it. You can bring it all back from Activity with Undo.',
+                confirmLabel: 'Delete place',
+              }}
+            />
           </form>
         </Card>
       )}

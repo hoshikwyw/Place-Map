@@ -90,7 +90,7 @@ export default async function SuggestionsPage({
               {tab !== 'ignored' && <BarButton op="ignored">Ignore</BarButton>}
               {tab !== 'new' && <BarButton op="new">Unread</BarButton>}
               <BarDivider />
-              <BarButton op="delete" danger confirm="Delete the ticked suggestions? Ignoring them keeps the record instead.">
+              <BarButton op="delete" danger confirm={{ title: 'Delete the ticked suggestions?', message: 'Ignoring them keeps the record instead.' }}>
                 Delete
               </BarButton>
             </>
@@ -150,7 +150,7 @@ export default async function SuggestionsPage({
                         ))}
 
                       <form action={remove.bind(null, suggestion.id)} className="ml-auto">
-                        <DeleteButton confirm="Delete this suggestion? Ignoring it keeps the record instead." />
+                        <DeleteButton confirm={{ title: 'Delete this suggestion?', message: 'Ignoring it keeps the record instead.' }} />
                       </form>
                     </div>
                   </Card>

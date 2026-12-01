@@ -101,7 +101,9 @@ export function CategoryForm({
               the edit action, and browsers give the first submit button the
               Enter key. */}
           <form action={deleteAction} className="space-y-3">
-            <DeleteButton confirm={`Delete "${category.slug}"? This cannot be undone.`} />
+            <DeleteButton
+              confirm={{ title: `Delete the category '${category.slug}'?`, message: 'You can bring it back from Activity with Undo.' }}
+            />
             <ErrorBanner message={deleteState.error} />
           </form>
         </Card>

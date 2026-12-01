@@ -6,6 +6,7 @@ import type { PlaceSummary } from '@place-map/shared'
 import { PlaceCard } from '@/components/place-card'
 import { t, type Locale } from '@/lib/i18n'
 import { useSaved } from '@/lib/saved'
+import { ConfirmDialog } from './confirm-dialog'
 import { EmptyState } from './feedback'
 
 // Exposed to the browser by next.config.ts, like the chat panel's.
@@ -25,6 +26,8 @@ export function SavedList({ locale, timeZone }: { locale: Locale; timeZone: stri
 
   const [places, setPlaces] = useState<PlaceSummary[] | null>(null)
   const [failed, setFailed] = useState(false)
+  // The "Remove all" question is open.
+  const [asking, setAsking] = useState(false)
 
   // What was last asked for, so re-renders do not refetch the same list.
   const asked = useRef<string>('')
@@ -119,13 +122,22 @@ export function SavedList({ locale, timeZone }: { locale: Locale; timeZone: stri
             everything with no way back. */}
         <button
           type="button"
-          onClick={() => {
-            if (window.confirm(text.savedClearConfirm)) clear()
-          }}
+          onClick={() => setAsking(true)}
           className="btn btn-ghost min-h-9 px-3 text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)] pointer-coarse:min-h-11"
         >
           {text.savedClear}
         </button>
+        <ConfirmDialog
+          open={asking}
+          title={text.savedClearConfirm}
+          message={text.savedClearDetail}
+          confirmLabel={text.savedClear}
+          cancelLabel={text.cancel}
+          onAnswer={(ok) => {
+            setAsking(false)
+            if (ok) clear()
+          }}
+        />
       </div>
 
       <ul className="grid gap-x-5 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">

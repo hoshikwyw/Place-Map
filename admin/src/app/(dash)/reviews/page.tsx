@@ -97,7 +97,7 @@ export default async function ReviewsPage({
               {tab !== 'published' && <BarButton op="publish">Publish</BarButton>}
               {tab !== 'waiting' && <BarButton op="hide">Hide</BarButton>}
               <BarDivider />
-              <BarButton op="delete" danger confirm="Delete the ticked reviews? Hiding them keeps the record instead.">
+              <BarButton op="delete" danger confirm={{ title: 'Delete the ticked reviews?', message: 'Hiding them keeps the record instead.' }}>
                 Delete
               </BarButton>
             </>
@@ -144,7 +144,7 @@ export default async function ReviewsPage({
                     </form>
 
                     <form action={remove.bind(null, review.id)} className="ml-auto">
-                      <DeleteButton confirm="Delete this review? Hiding it keeps the record instead." />
+                      <DeleteButton confirm={{ title: 'Delete this review?', message: 'Hiding it keeps the record instead.' }} />
                     </form>
                   </div>
                 </Card>

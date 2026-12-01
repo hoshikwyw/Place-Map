@@ -147,7 +147,9 @@ export function BrandForm({
             keeps everything and takes it off the site immediately.
           </p>
           <form action={deleteAction} className="space-y-3">
-            <DeleteButton confirm={`Delete "${brand.slug}"? This cannot be undone.`} />
+            <DeleteButton
+              confirm={{ title: `Delete the brand '${brand.slug}'?`, message: 'You can bring it back from Activity with Undo.' }}
+            />
             <ErrorBanner message={deleteState.error} />
           </form>
         </Card>

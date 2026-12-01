@@ -3,6 +3,7 @@
 import { useActionState } from 'react'
 import { moveImage, removeImage, uploadImage } from '@/actions/images'
 import type { ImageRow } from '@/lib/api'
+import { confirmFirst } from '@/components/confirm'
 import { PendingButton, SubmitButton } from '@/components/form-parts'
 import { Badge, Card, Empty, ErrorBanner, fileInputClass } from '@/components/ui'
 
@@ -95,9 +96,12 @@ export function ImageManager({
               <form action={removeImage.bind(null, placeId, image.id)}>
                 <PendingButton
                   variant="danger"
-                  onClick={(event) => {
-                    if (!window.confirm('Remove this photo?')) event.preventDefault()
-                  }}
+                  onClick={confirmFirst({
+                    title: 'Remove this photo?',
+                    message: 'The file stays on the CDN. You can put it back from Activity.',
+                    confirmLabel: 'Remove',
+                    tone: 'danger',
+                  })}
                 >
                   Remove
                 </PendingButton>

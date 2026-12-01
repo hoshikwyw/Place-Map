@@ -518,10 +518,14 @@ export function plainSentence(described: Described): string {
  * that one is asked about. Every other undo puts back what was there, and can
  * itself be undone.
  */
-export function undoQuestion(group: ActivityGroup, described: Described): string | undefined {
+export function undoQuestion(group: ActivityGroup, described: Described): { title: string; message: string } | undefined {
   if (group.op !== 'insert' || group.table === 'place_images') return undefined
   const what = described.subjects.map((subject) => subject.label).join(', ')
-  return group.table === 'places'
-    ? `Undo this? It deletes ${what} again, with any photos and reviews it has.`
-    : `Undo this? It deletes ${what} again.`
+  return {
+    title: `Undo adding ${what}?`,
+    message:
+      group.table === 'places'
+        ? `This deletes ${what} again, with any photos and reviews it has. You can redo it afterwards.`
+        : `This deletes ${what} again. You can redo it afterwards.`,
+  }
 }

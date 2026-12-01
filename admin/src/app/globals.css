@@ -285,6 +285,46 @@ body {
  * purpose, as on the public site: a list of class names would miss whatever
  * is written next. Changes still happen, just without the travel.
  */
+/*
+ * The confirm modal (components/confirm.tsx). A native <dialog>: centred by
+ * the browser's own margin:auto, above everything in the top layer. Rises in
+ * slightly while the page behind dims.
+ */
+.confirm-dialog {
+  width: min(28rem, calc(100vw - 2rem));
+  max-width: none;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--color-line);
+  border-radius: var(--brand-radius-lg, 20px);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-lg);
+}
+
+.confirm-dialog[open] {
+  animation: confirm-in 160ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+.confirm-dialog::backdrop {
+  background: rgb(12 12 20 / 0.45);
+  backdrop-filter: blur(2px);
+  animation: confirm-fade 160ms ease-out;
+}
+
+@keyframes confirm-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+
+@keyframes confirm-fade {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

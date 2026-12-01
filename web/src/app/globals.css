@@ -662,6 +662,46 @@ main {
  * a list of class names would not. Transforms still apply, just instantly -
  * a card hovers to its raised position with no travel between the two.
  */
+/*
+ * The confirm modal (components/confirm-dialog.tsx). A native <dialog>:
+ * centred by the browser, above everything in the top layer, rising in while
+ * the page behind dims.
+ */
+.confirm-dialog {
+  width: min(26rem, calc(100vw - 2rem));
+  max-width: none;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--color-line);
+  border-radius: var(--brand-radius-lg);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-lg);
+}
+
+.confirm-dialog[open] {
+  animation: confirm-in 180ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+.confirm-dialog::backdrop {
+  background: rgb(0 0 0 / 0.45);
+  backdrop-filter: blur(2px);
+  animation: confirm-fade 180ms ease-out;
+}
+
+@keyframes confirm-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+}
+
+@keyframes confirm-fade {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

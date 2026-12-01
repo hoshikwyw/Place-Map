@@ -3,6 +3,7 @@
 import { createContext, useActionState, useContext, useEffect, useState, type ReactNode } from 'react'
 import { useFormStatus } from 'react-dom'
 import type { ActionState } from '@/actions/auth'
+import { confirmFirst, type Confirm } from './confirm'
 import { Button } from './ui'
 
 /**
@@ -66,7 +67,8 @@ export function BulkSelect({
   useEffect(() => {
     if (selected.size === 0) return
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setSelected(new Set())
+      // Not while a confirm modal is open: that Escape answers the modal.
+      if (event.key === 'Escape' && !document.querySelector('dialog[open]')) setSelected(new Set())
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -145,7 +147,7 @@ export function BarButton({
   children,
 }: {
   op: string
-  confirm?: string
+  confirm?: Confirm
   danger?: boolean
   children: string
 }) {
@@ -160,9 +162,10 @@ export function BarButton({
       loading={mine}
       disabled={pending}
       className="h-10 px-3.5 text-sm"
-      onClick={(event) => {
-        if (confirm && !window.confirm(confirm)) event.preventDefault()
-      }}
+      // The modal's yes button says what this one says: "Delete", "Hide".
+      onClick={confirmFirst(
+        confirm && { tone: danger ? 'danger' : 'default', confirmLabel: children, ...(typeof confirm === 'string' ? { title: confirm } : confirm) },
+      )}
     >
       {children}
     </Button>

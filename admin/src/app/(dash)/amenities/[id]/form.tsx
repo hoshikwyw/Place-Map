@@ -123,11 +123,13 @@ export function AmenityForm({
               Enter key. */}
           <form action={deleteAmenity.bind(null, amenity.id)}>
             <DeleteButton
-              confirm={
-                usedBy === 0
-                  ? `Delete "${amenity.slug}"? This cannot be undone.`
-                  : `Delete "${amenity.slug}"? ${places} will stop showing it. This cannot be undone.`
-              }
+              confirm={{
+                title: `Delete the amenity '${amenity.slug}'?`,
+                message:
+                  usedBy === 0
+                    ? 'You can bring it back from Activity with Undo.'
+                    : `${places} will stop showing it. You can bring it back from Activity with Undo.`,
+              }}
             />
           </form>
         </Card>

@@ -1,6 +1,7 @@
 'use client'
 
 import { useFormStatus } from 'react-dom'
+import { confirmFirst, type ConfirmOptions } from './confirm'
 import { Button } from './ui'
 
 /**
@@ -15,7 +16,7 @@ export function UndoButton({
   redo = false,
 }: {
   action: () => Promise<void>
-  confirm?: string
+  confirm?: ConfirmOptions
   label: string
   /** The entry is itself an undo, so this puts the change back. */
   redo?: boolean
@@ -27,7 +28,7 @@ export function UndoButton({
   )
 }
 
-function Submit({ confirm, label, redo }: { confirm?: string; label: string; redo: boolean }) {
+function Submit({ confirm, label, redo }: { confirm?: ConfirmOptions; label: string; redo: boolean }) {
   const { pending } = useFormStatus()
   return (
     <Button
@@ -36,9 +37,7 @@ function Submit({ confirm, label, redo }: { confirm?: string; label: string; red
       loading={pending}
       aria-label={label}
       className="h-8 min-h-0 px-3 text-xs"
-      onClick={(event) => {
-        if (confirm && !window.confirm(confirm)) event.preventDefault()
-      }}
+      onClick={confirmFirst(confirm && { confirmLabel: 'Undo', tone: 'danger', ...confirm })}
     >
       {pending ? (redo ? 'Redoing…' : 'Undoing…') : redo ? 'Redo' : 'Undo'}
     </Button>

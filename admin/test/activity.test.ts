@@ -197,7 +197,10 @@ describe('undo', () => {
       const [group] = groupActivity([row(partial)])
       return undoQuestion(group!, describeGroup(group!, lookup))
     }
-    expect(ask({ op: 'insert' })).toBe('Undo this? It deletes Tea House again, with any photos and reviews it has.')
+    expect(ask({ op: 'insert' })).toEqual({
+      title: 'Undo adding Tea House?',
+      message: 'This deletes Tea House again, with any photos and reviews it has. You can redo it afterwards.',
+    })
     expect(ask({ op: 'insert', table_name: 'place_images' })).toBeUndefined()
     expect(ask({ op: 'delete' })).toBeUndefined()
     expect(ask({ after: { is_active: false } })).toBeUndefined()

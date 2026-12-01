@@ -5,6 +5,7 @@ import { useFormStatus } from 'react-dom'
 import { toast } from '@yusufceng1z/ding-react'
 import { resolveMapLink } from '@/actions/map-link'
 import { needsResolving, parseMapLink } from '@/lib/map-link'
+import { confirmFirst, type Confirm } from './confirm'
 import { Button, Field, Input, Textarea } from './ui'
 
 /**
@@ -20,16 +21,21 @@ export function SubmitButton({ children = 'Save' }: { children?: string }) {
   )
 }
 
-export function DeleteButton({ label = 'Delete', confirm }: { label?: string; confirm: string }) {
+/** A string is the question; an object adds the detail. Always red, and asks first. */
+function asDanger(confirm: Confirm, label: string): Confirm {
+  return typeof confirm === 'string'
+    ? { title: confirm, tone: 'danger', confirmLabel: label }
+    : { tone: 'danger', confirmLabel: label, ...confirm }
+}
+
+export function DeleteButton({ label = 'Delete', confirm }: { label?: string; confirm: Confirm }) {
   const { pending } = useFormStatus()
   return (
     <Button
       type="submit"
       variant="danger"
       loading={pending}
-      onClick={(event) => {
-        if (!window.confirm(confirm)) event.preventDefault()
-      }}
+      onClick={confirmFirst(asDanger(confirm, label))}
     >
       {pending ? 'Deleting…' : label}
     </Button>
@@ -40,16 +46,14 @@ export function DeleteButton({ label = 'Delete', confirm }: { label?: string; co
  * A submit that asks first - for a change that touches several rows at once,
  * where a stray click is a lot to undo by hand. Not red: it is not a delete.
  */
-export function ConfirmButton({ children, confirm }: { children: string; confirm: string }) {
+export function ConfirmButton({ children, confirm }: { children: string; confirm: Confirm }) {
   const { pending } = useFormStatus()
   return (
     <Button
       type="submit"
       variant="ghost"
       loading={pending}
-      onClick={(event) => {
-        if (!window.confirm(confirm)) event.preventDefault()
-      }}
+      onClick={confirmFirst(typeof confirm === 'string' ? { title: confirm, tone: 'default', confirmLabel: children } : { tone: 'default', confirmLabel: children, ...confirm })}
     >
       {pending ? 'Working…' : children}
     </Button>

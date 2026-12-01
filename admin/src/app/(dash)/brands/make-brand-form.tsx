@@ -15,7 +15,7 @@ export function MakeBrandForm({ placeIds, name, count }: { placeIds: number[]; n
 
   return (
     <form action={action} className="flex flex-col items-end gap-2">
-      <ConfirmButton confirm={`Make "${name}" a brand and link these ${count} places to it?`}>Make a brand</ConfirmButton>
+      <ConfirmButton confirm={{ title: `Make '${name}' a brand?`, message: `These ${count} places become its branches.` }}>Make a brand</ConfirmButton>
       <ErrorBanner message={state.error} />
     </form>
   )
