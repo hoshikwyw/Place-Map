@@ -256,3 +256,27 @@ describe('the toast each action leaves (lib/flash.ts)', () => {
     expect(toast()).toMatchObject({ type: 'success', title: 'Review published' })
   })
 })
+
+describe('saving an existing record', () => {
+  it('goes back to the list with a toast, as categories and amenities do', async () => {
+    const { signIn } = await import('@/actions/auth')
+    const login = new FormData()
+    login.set('password', 'correct-horse-battery-staple')
+    await signIn({}, login).catch(() => {})
+
+    const place = new FormData()
+    place.set('category_id', '1')
+    place.set('slug', 'a-place')
+    place.set('name.en', 'A place')
+    const { updatePlace } = await import('@/actions/places')
+    await expect(updatePlace(1, {}, place)).rejects.toMatchObject({ to: '/places' })
+    expect(JSON.parse(jar.get('place-map-flash')!)).toMatchObject({ title: 'Place saved' })
+
+    const brand = new FormData()
+    brand.set('slug', 'a-brand')
+    brand.set('name.en', 'A brand')
+    const { updateBrand } = await import('@/actions/brands')
+    await expect(updateBrand(1, {}, brand)).rejects.toMatchObject({ to: '/brands' })
+    expect(JSON.parse(jar.get('place-map-flash')!)).toMatchObject({ title: 'Brand saved' })
+  })
+})

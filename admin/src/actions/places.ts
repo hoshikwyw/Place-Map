@@ -105,7 +105,10 @@ export async function updatePlace(
   revalidatePath('/places')
   revalidatePath(`/places/${id}`)
   await flash('success', 'Place saved')
-  return {}
+  // Back to the list, as categories and amenities do: the edit is done.
+  // Photos are not part of this form - they upload on their own, on this
+  // page, without pressing Save.
+  redirect('/places')
 }
 
 export async function deletePlace(id: number): Promise<void> {

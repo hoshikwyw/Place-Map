@@ -73,7 +73,8 @@ export async function updateBrand(id: number, _state: ActionState, form: FormDat
 
   refresh(id)
   await flash('success', 'Brand saved')
-  return {}
+  // Back to the list, as every other editor does once its form is saved.
+  redirect('/brands')
 }
 
 /** The logo, uploaded on its own like a category icon: the brand must exist first. */
