@@ -20,6 +20,7 @@ import {
   PlaceSchema,
   PlaceSummarySchema,
   BrandSchema,
+  BrandRefSchema,
   ReorderImagesSchema,
   UpdateAmenitySchema,
   UpdateBrandSchema,
@@ -409,6 +410,15 @@ const paths = {
   },
 
   '/v1/brands': {
+    get: {
+      tags: ['Brands'],
+      operationId: 'listBrands',
+      summary: 'Live brands that have at least one live branch',
+      description:
+        'One page, alphabetical by slug. A brand whose branches are all hidden is left out - it would only lead to an empty brand page. Each carries its live branch count.',
+      parameters: [p('Lang')],
+      responses: { '200': json('Brands.', listOf(ref('BrandRef'))) },
+    },
     post: {
       tags: ['Admin: brands'],
       operationId: 'createBrand',
@@ -966,6 +976,7 @@ export function openApiSpec(env: Env): Json {
         Place: schema(PlaceSchema, 'output'),
         PlaceSummary: schema(PlaceSummarySchema, 'output'),
         Brand: schema(BrandSchema, 'output'),
+        BrandRef: schema(BrandRefSchema, 'output'),
         PlaceImage: schema(PlaceImageSchema, 'output'),
         AssistantResult: schema(AssistantResultSchema, 'output'),
         Meta: schema(MetaSchema, 'output'),

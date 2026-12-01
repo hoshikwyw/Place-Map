@@ -47,6 +47,9 @@ export const cacheKey = {
     `v1:category:${slug}:${lang}:${page}:${limit}`,
   place: (idOrSlug: string, lang: string) => `v1:place:${idOrSlug}:${lang}`,
   brand: (slug: string, lang: string) => `v1:brand:${slug}:${lang}`,
+  // Under v1:brand: so every purge that drops a brand page drops the list too.
+  // The underscore cannot start a slug (SlugSchema), so no brand can collide.
+  brandList: (lang: string) => `v1:brand:_list:${lang}`,
   placeImages: (id: number) => `v1:place:${id}:images`,
   // Under v1:place:<id>: so approving a review purges it with the place.
   placeReviews: (id: number) => `v1:place:${id}:reviews`,

@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next'
-import { getCategories, getCategoryPlaces } from '@/lib/api'
+import { getBrands, getCategories, getCategoryPlaces } from '@/lib/api'
 import { config } from '@/lib/config'
 import { DEFAULT_LOCALE, LOCALES } from '@/lib/i18n'
 
@@ -49,6 +49,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       if (!meta.has_more) break
     }
   }
+
+  // A brand's page lists every branch - the page somebody searching for the
+  // business by name wants. Allowed to fail on its own: an API deployed before
+  // brands has no such list, and that should cost these entries, not the
+  // whole sitemap.
+  const brands = await getBrands(DEFAULT_LOCALE).catch((error: unknown) => {
+    console.error('brand list unavailable for the sitemap', error)
+    return []
+  })
+  for (const brand of brands) entries.push(entry(`/b/${brand.slug}`, 0.7))
 
   return entries
 }

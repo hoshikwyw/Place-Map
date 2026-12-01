@@ -3,6 +3,7 @@ import {
   LIMIT_MAX,
   type Amenity,
   type Brand,
+  type BrandRef,
   type Category,
   type ListResponse,
   type Meta,
@@ -148,6 +149,12 @@ export async function getAllPlaces(locale: Locale): Promise<PlaceSummary[]> {
   }
 
   return all
+}
+
+/** Every live brand with at least one live branch - for the sitemap. */
+export async function getBrands(locale: Locale): Promise<BrandRef[]> {
+  const body = await get<ListResponse<BrandRef>>('/v1/brands', locale)
+  return body.data
 }
 
 /** A brand and every live branch of it - the brand page. 404s as NotFoundError. */

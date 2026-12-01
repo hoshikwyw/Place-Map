@@ -2,8 +2,8 @@ import { Hono } from 'hono'
 import { BRAND_COLUMNS, PLACE_COLUMNS, db } from '../db.js'
 import { cacheKey, cached } from '../lib/cache.js'
 import { internal, notFound } from '../lib/errors.js'
-import { item } from '../lib/response.js'
-import { toBrand, toPlaceSummary } from '../lib/serialize.js'
+import { CACHE_CONTROL, item, list } from '../lib/response.js'
+import { toBrand, toBrandSummary, toPlaceSummary } from '../lib/serialize.js'
 import type { AppBindings } from '../types.js'
 
 export const brands = new Hono<AppBindings>()
@@ -13,6 +13,45 @@ export const brands = new Hono<AppBindings>()
  * locations, not hundreds; the cap is a guard, not a pager waiting to be built.
  */
 const BRANCHES_MAX = 100
+
+// GET /v1/brands
+//
+// Every live brand that has at least one live branch - the website's sitemap
+// is the reason it exists. A brand with no reachable branch would only lead to
+// an empty page, so it is left out rather than listed with a count of zero.
+// Unpaged: a directory has a handful of brands, and the cap below is a guard.
+brands.get('/', async (c) => {
+  const lang = c.get('lang')
+  const fallback = c.env.DEFAULT_LANG
+
+  const rows = await cached(c.env, cacheKey.brandList(lang), 300, async () => {
+    const supabase = db(c.env)
+    const [brandRows, branchRows] = await Promise.all([
+      supabase.from('brands').select(BRAND_COLUMNS).eq('is_active', true).order('slug', { ascending: true }).limit(BRANCHES_MAX),
+      // Live branches only - the same two conditions as every public list.
+      supabase
+        .from('places')
+        .select('brand_id, category:categories!inner(is_active)')
+        .not('brand_id', 'is', null)
+        .eq('is_active', true)
+        .eq('category.is_active', true),
+    ])
+    if (brandRows.error) throw internal(brandRows.error.message)
+    if (branchRows.error) throw internal(branchRows.error.message)
+
+    const counts = new Map<number, number>()
+    for (const row of branchRows.data ?? []) {
+      const id = Number(row.brand_id)
+      counts.set(id, (counts.get(id) ?? 0) + 1)
+    }
+
+    return (brandRows.data ?? [])
+      .filter((brand) => (counts.get(Number(brand.id)) ?? 0) > 0)
+      .map((brand) => toBrandSummary(c.env, brand, lang, fallback, counts))
+  })
+
+  return list(c, rows, { page: 1, limit: rows.length, total: rows.length, has_more: false }, CACHE_CONTROL.list)
+})
 
 // GET /v1/brands/:slug
 //

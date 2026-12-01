@@ -110,6 +110,25 @@ describe('GET /v1/brands/:slug', () => {
   })
 })
 
+describe('GET /v1/brands', () => {
+  it('lists brands with live branches, with their count, and leaves out the empty ones', async () => {
+    brandRows = [BRAND, { ...BRAND, id: 8, slug: 'empty-brand', name: { en: 'Empty' } }]
+    const response = await get('/v1/brands?lang=en')
+    expect(response.status).toBe(200)
+
+    const { data } = (await response.json()) as { data: { slug: string; branch_count: number }[] }
+    expect(data).toEqual([expect.objectContaining({ slug: 'shwe-ba', branch_count: 2 })])
+  })
+
+  it('counts only live branches of live brands', async () => {
+    await get('/v1/brands')
+    expect(asked.find((q) => q.startsWith('/rest/v1/brands'))).toContain('is_active=eq.true')
+    const places = asked.find((q) => q.startsWith('/rest/v1/places')) ?? ''
+    expect(places).toContain('is_active=eq.true')
+    expect(places).toContain('category.is_active=eq.true')
+  })
+})
+
 describe('search by brand name', () => {
   beforeEach(() => {
     placeRows = []

@@ -165,6 +165,11 @@ function base(env: Env, row: Row, lang: string, fallback: string, counts?: Branc
   }
 }
 
+/** A brand as the brand list carries it: the reference, no branches. */
+export function toBrandSummary(env: Env, row: Row, lang: string, fallback: string, counts: BranchCounts): BrandRef {
+  return toBrandRef(env, row, lang, fallback, counts)
+}
+
 /**
  * A brand's own page. `branches` are already-serialized list rows, and the
  * count is simply how many there are: this list is every live branch.
