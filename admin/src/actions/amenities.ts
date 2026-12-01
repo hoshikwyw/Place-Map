@@ -10,6 +10,7 @@ import { checkbox, localized, number, text } from '@/lib/form'
 import { ICON, checkFile, encode, uploadToImageKit } from '@/lib/imagekit'
 import { validate } from '@/lib/validate'
 import type { ActionState } from './auth'
+import { errorMessage, fail, flash } from '@/lib/flash'
 
 /**
  * The amenity catalog: the labels a place's chips resolve to.
@@ -36,13 +37,13 @@ export async function createAmenity(_state: ActionState, form: FormData): Promis
   await requireSession()
 
   const parsed = validate(CreateAmenitySchema, fields(form))
-  if (parsed.error) return { error: parsed.error }
+  if (parsed.error) return fail(parsed.error)
 
   let created
   try {
     created = await api.createAmenity(parsed.data)
   } catch (error) {
-    return { error: error instanceof Error ? error.message : 'Could not create amenity' }
+    return fail(error instanceof Error ? error.message : 'Could not create amenity')
   }
 
   revalidatePath('/amenities')
@@ -51,6 +52,7 @@ export async function createAmenity(_state: ActionState, form: FormData): Promis
   // Its own page rather than the list: the icon upload needs an id to attach
   // the file to, so it cannot exist on the create form, and landing on the
   // list is how someone concludes there is no upload at all.
+  await flash('success', 'Amenity created')
   redirect(`/amenities/${created.id}`)
 }
 
@@ -62,17 +64,18 @@ export async function updateAmenity(
   await requireSession()
 
   const parsed = validate(UpdateAmenitySchema, fields(form))
-  if (parsed.error) return { error: parsed.error }
+  if (parsed.error) return fail(parsed.error)
 
   try {
     await api.updateAmenity(id, parsed.data)
   } catch (error) {
-    return { error: error instanceof Error ? error.message : 'Could not save amenity' }
+    return fail(error instanceof Error ? error.message : 'Could not save amenity')
   }
 
   revalidatePath('/amenities')
   // The place form's checkboxes are built from this list.
   revalidatePath('/places')
+  await flash('success', 'Amenity saved')
   redirect('/amenities')
 }
 
@@ -93,11 +96,11 @@ export async function uploadAmenityIcon(
   // POST endpoint and must refuse on its own.
   const imagekit = env.imagekit
   if (!imagekit) {
-    return { error: 'Icon upload is not configured - set IMAGEKIT_URL_ENDPOINT and IMAGEKIT_PRIVATE_KEY.' }
+    return fail('Icon upload is not configured - set IMAGEKIT_URL_ENDPOINT and IMAGEKIT_PRIVATE_KEY.')
   }
 
   const checked = checkFile(form.get('file'))
-  if ('error' in checked) return { error: checked.error }
+  if ('error' in checked) return fail(checked.error)
 
   try {
     const encoded = await encode(Buffer.from(await checked.file.arrayBuffer()), ICON)
@@ -109,19 +112,26 @@ export async function uploadAmenityIcon(
     )
     await api.updateAmenity(id, { icon_image: storagePath })
   } catch (error) {
-    return { error: error instanceof Error ? error.message : 'Upload failed' }
+    return fail(error instanceof Error ? error.message : 'Upload failed')
   }
 
   revalidatePath(`/amenities/${id}`)
   revalidatePath('/amenities')
   // The place form shows these beside each tick box.
   revalidatePath('/places')
+  await flash('success', 'Icon uploaded')
   return {}
 }
 
 export async function removeAmenityIcon(id: number): Promise<void> {
   await requireSession()
-  await api.updateAmenity(id, { icon_image: null })
+  try {
+    await api.updateAmenity(id, { icon_image: null })
+  } catch (error) {
+    await flash('error', errorMessage(error, 'Could not remove the icon'))
+    return
+  }
+  await flash('success', 'Icon removed')
   revalidatePath(`/amenities/${id}`)
   revalidatePath('/amenities')
 }
@@ -132,7 +142,13 @@ export async function deleteAmenity(id: number): Promise<void> {
   // Nothing in the database points here - a place stores the slug as text - so
   // this always succeeds. The places that carry the slug keep it and render
   // one chip fewer, which is why the form says how many that is first.
-  await api.deleteAmenity(id)
+  try {
+    await api.deleteAmenity(id)
+  } catch (error) {
+    await flash('error', errorMessage(error, 'Could not delete amenity'))
+    return
+  }
+  await flash('success', 'Amenity deleted')
 
   revalidatePath('/amenities')
   revalidatePath('/places')

@@ -2,6 +2,7 @@
 
 import { redirect } from 'next/navigation'
 import { endSession, passwordMatches, startSession } from '@/lib/auth'
+import { fail, flash } from '@/lib/flash'
 
 export interface ActionState {
   error?: string
@@ -13,14 +14,16 @@ export async function signIn(_state: ActionState, form: FormData): Promise<Actio
   if (typeof password !== 'string' || !passwordMatches(password)) {
     // Deliberately vague and deliberately slow-ish: the comparison itself is
     // constant time, and there is nothing here to enumerate.
-    return { error: 'Wrong password' }
+    return fail('Wrong password')
   }
 
   await startSession()
+  await flash('success', 'Signed in')
   redirect('/places')
 }
 
 export async function signOut(): Promise<void> {
   await endSession()
+  await flash('info', 'Signed out')
   redirect('/login')
 }

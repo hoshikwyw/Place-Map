@@ -13,6 +13,9 @@ importers:
       '@place-map/shared':
         specifier: workspace:*
         version: link:../packages/shared
+      '@yusufceng1z/ding-react':
+        specifier: 0.0.9
+        version: 0.0.9(react@19.2.8)
       next:
         specifier: ^15.5.0
         version: 15.5.25(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -1294,6 +1297,16 @@ packages:
 
   '@vitest/utils@3.2.7':
     resolution: {integrity: sha512-x6BDOd7dyo3PFLY3I9/HJ25X/6OurhGXk2/B9gOZNPF7XDVjeBK4k01lQE5uvDpbuheErh91qYuE1E2OEjK3Rw==}
+
+  '@yusufceng1z/ding-react@0.0.9':
+    resolution: {integrity: sha512-nBPdOZFENcbfSo/nZbkZdZ7YcI0wZTtV8J77nyPLWJoInB3UPL6EUTbdgsbmNfAVlIFWXNbg/uq+a9plSan/vQ==}
+    engines: {node: '>=18'}
+    peerDependencies:
+      react: '>=18'
+
+  '@yusufceng1z/ding@0.0.9':
+    resolution: {integrity: sha512-WtIq8OmYK0d0HczoxH43eIlcCTtGyjLI0XObfLftF8BePeUJZOL6CYdMVI+VCepc2ok5jPyIduz0QozINdKnWg==}
+    engines: {node: '>=18'}
 
   assertion-error@2.0.1:
     resolution: {integrity: sha512-Izi8RQcffqCeNVgFigKli1ssklIbpHnCYc6AknXGYoB6grJqyeby7jv12JUQgmTAnIDnbck1uxksT4dzN3PWBA==}
@@ -2633,6 +2646,13 @@ snapshots:
       '@vitest/pretty-format': 3.2.7
       loupe: 3.2.1
       tinyrainbow: 2.0.0
+
+  '@yusufceng1z/ding-react@0.0.9(react@19.2.8)':
+    dependencies:
+      '@yusufceng1z/ding': 0.0.9
+      react: 19.2.8
+
+  '@yusufceng1z/ding@0.0.9': {}
 
   assertion-error@2.0.1: {}
 

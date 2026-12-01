@@ -17,6 +17,7 @@ import {
 } from '@/lib/form'
 import { validate } from '@/lib/validate'
 import type { ActionState } from './auth'
+import { errorMessage, fail, flash } from '@/lib/flash'
 
 function fields(form: FormData) {
   return {
@@ -63,21 +64,22 @@ export async function createPlace(_state: ActionState, form: FormData): Promise<
   await requireSession()
 
   const read = readFields(form)
-  if (read.error) return { error: read.error }
+  if (read.error) return fail(read.error)
 
   const parsed = validate(CreatePlaceSchema, read.values)
-  if (parsed.error) return { error: parsed.error }
+  if (parsed.error) return fail(parsed.error)
 
   let created
   try {
     created = await api.createPlace(parsed.data)
   } catch (error) {
-    return { error: error instanceof Error ? error.message : 'Could not create place' }
+    return fail(error instanceof Error ? error.message : 'Could not create place')
   }
 
   revalidatePath('/places')
   // Straight to the editor: a new place has no photos yet, and that is the next
   // thing anyone entering data wants to do.
+  await flash('success', 'Place created', 'Add its photos below.')
   redirect(`/places/${created.id}`)
 }
 
@@ -89,25 +91,32 @@ export async function updatePlace(
   await requireSession()
 
   const read = readFields(form)
-  if (read.error) return { error: read.error }
+  if (read.error) return fail(read.error)
 
   const parsed = validate(UpdatePlaceSchema, read.values)
-  if (parsed.error) return { error: parsed.error }
+  if (parsed.error) return fail(parsed.error)
 
   try {
     await api.updatePlace(id, parsed.data)
   } catch (error) {
-    return { error: error instanceof Error ? error.message : 'Could not save place' }
+    return fail(error instanceof Error ? error.message : 'Could not save place')
   }
 
   revalidatePath('/places')
   revalidatePath(`/places/${id}`)
+  await flash('success', 'Place saved')
   return {}
 }
 
 export async function deletePlace(id: number): Promise<void> {
   await requireSession()
-  await api.deletePlace(id)
+  try {
+    await api.deletePlace(id)
+  } catch (error) {
+    await flash('error', errorMessage(error, 'Could not delete place'))
+    return
+  }
+  await flash('success', 'Place deleted')
 
   revalidatePath('/places')
   redirect('/places')

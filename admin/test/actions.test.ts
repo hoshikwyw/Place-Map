@@ -162,7 +162,9 @@ describe('signing in', () => {
 
     const result = await signIn({}, form)
     expect(result.error).toBe('Wrong password')
-    expect(jar.size).toBe(0)
+    expect(jar.has('place_map_session')).toBe(false)
+    // The only cookie is the toast that says so.
+    expect(JSON.parse(jar.get('place-map-flash') ?? '{}')).toMatchObject({ type: 'error', title: 'Wrong password' })
   })
 
   it('refuses a missing password field', async () => {
@@ -193,5 +195,64 @@ describe('signing out', () => {
     // An expired cookie still has to be clearable.
     const { signOut } = await import('@/actions/auth')
     await expect(signOut()).rejects.toMatchObject({ to: '/login' })
+  })
+})
+
+describe('the toast each action leaves (lib/flash.ts)', () => {
+  const toast = () => JSON.parse(jar.get('place-map-flash') ?? 'null')
+
+  async function signedIn() {
+    const { signIn } = await import('@/actions/auth')
+    const form = new FormData()
+    form.set('password', 'correct-horse-battery-staple')
+    await signIn({}, form).catch(() => {})
+    jar.delete('place-map-flash')
+  }
+
+  it('says "Signed in" and "Signed out"', async () => {
+    const { signIn, signOut } = await import('@/actions/auth')
+    const form = new FormData()
+    form.set('password', 'correct-horse-battery-staple')
+    await signIn({}, form).catch(() => {})
+    expect(toast()).toMatchObject({ type: 'success', title: 'Signed in' })
+    await signOut().catch(() => {})
+    expect(toast()).toMatchObject({ type: 'info', title: 'Signed out' })
+  })
+
+  it('survives a redirect: set before it, for the page it lands on', async () => {
+    await signedIn()
+    const { deletePlace } = await import('@/actions/places')
+    await expect(deletePlace(1)).rejects.toMatchObject({ to: '/places' })
+    expect(toast()).toMatchObject({ type: 'success', title: 'Place deleted' })
+  })
+
+  it('turns a refused delete into an error toast instead of a crashed page', async () => {
+    await signedIn()
+    vi.stubGlobal('fetch', async () =>
+      new Response(JSON.stringify({ error: { message: 'Place is in use' } }), {
+        status: 409,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+    const { deletePlace } = await import('@/actions/places')
+    await expect(deletePlace(1)).resolves.toBeUndefined()
+    expect(toast()).toMatchObject({ type: 'error', title: 'Place is in use' })
+  })
+
+  it('toasts a form error as well as returning it to the form', async () => {
+    await signedIn()
+    const { createBrand } = await import('@/actions/brands')
+    const result = await createBrand({}, new FormData())
+    expect(result.error).toBeTruthy()
+    expect(toast()).toMatchObject({ type: 'error', title: result.error })
+  })
+
+  it('says which way a review went', async () => {
+    await signedIn()
+    const { publish } = await import('@/actions/reviews')
+    await publish(1, false)
+    expect(toast()).toMatchObject({ type: 'success', title: 'Review hidden' })
+    await publish(1, true)
+    expect(toast()).toMatchObject({ type: 'success', title: 'Review published' })
   })
 })

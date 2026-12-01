@@ -10,6 +10,7 @@ import { checkbox, localized, number, text } from '@/lib/form'
 import { ICON, checkFile, encode, uploadToImageKit } from '@/lib/imagekit'
 import { validate } from '@/lib/validate'
 import type { ActionState } from './auth'
+import { errorMessage, fail, flash } from '@/lib/flash'
 
 /**
  * Server actions, not client fetches through a proxy route.
@@ -38,15 +39,16 @@ export async function createCategory(_state: ActionState, form: FormData): Promi
   await requireSession()
 
   const parsed = validate(CreateCategorySchema, fields(form))
-  if (parsed.error) return { error: parsed.error }
+  if (parsed.error) return fail(parsed.error)
 
   try {
     await api.createCategory(parsed.data)
   } catch (error) {
-    return { error: error instanceof Error ? error.message : 'Could not create category' }
+    return fail(error instanceof Error ? error.message : 'Could not create category')
   }
 
   revalidatePath('/categories')
+  await flash('success', 'Category created')
   redirect('/categories')
 }
 
@@ -58,15 +60,16 @@ export async function updateCategory(
   await requireSession()
 
   const parsed = validate(UpdateCategorySchema, fields(form))
-  if (parsed.error) return { error: parsed.error }
+  if (parsed.error) return fail(parsed.error)
 
   try {
     await api.updateCategory(id, parsed.data)
   } catch (error) {
-    return { error: error instanceof Error ? error.message : 'Could not save category' }
+    return fail(error instanceof Error ? error.message : 'Could not save category')
   }
 
   revalidatePath('/categories')
+  await flash('success', 'Category saved')
   redirect('/categories')
 }
 
@@ -87,11 +90,11 @@ export async function uploadCategoryIcon(
   // POST endpoint and must refuse on its own.
   const imagekit = env.imagekit
   if (!imagekit) {
-    return { error: 'Icon upload is not configured - set IMAGEKIT_URL_ENDPOINT and IMAGEKIT_PRIVATE_KEY.' }
+    return fail('Icon upload is not configured - set IMAGEKIT_URL_ENDPOINT and IMAGEKIT_PRIVATE_KEY.')
   }
 
   const checked = checkFile(form.get('file'))
-  if ('error' in checked) return { error: checked.error }
+  if ('error' in checked) return fail(checked.error)
 
   try {
     const encoded = await encode(Buffer.from(await checked.file.arrayBuffer()), ICON)
@@ -103,18 +106,25 @@ export async function uploadCategoryIcon(
     )
     await api.updateCategory(id, { icon_image: storagePath })
   } catch (error) {
-    return { error: error instanceof Error ? error.message : 'Upload failed' }
+    return fail(error instanceof Error ? error.message : 'Upload failed')
   }
 
   revalidatePath(`/categories/${id}`)
   revalidatePath('/categories')
+  await flash('success', 'Icon uploaded')
   return {}
 }
 
 /** Clears the icon image. The file stays on ImageKit, as deleted photos do. */
 export async function removeCategoryIcon(id: number): Promise<void> {
   await requireSession()
-  await api.updateCategory(id, { icon_image: null })
+  try {
+    await api.updateCategory(id, { icon_image: null })
+  } catch (error) {
+    await flash('error', errorMessage(error, 'Could not remove the icon'))
+    return
+  }
+  await flash('success', 'Icon removed')
   revalidatePath(`/categories/${id}`)
   revalidatePath('/categories')
 }
@@ -131,9 +141,10 @@ export async function deleteCategory(id: number, _state: ActionState, _form: For
   try {
     await api.deleteCategory(id)
   } catch (error) {
-    return { error: error instanceof Error ? error.message : 'Could not delete category' }
+    return fail(error instanceof Error ? error.message : 'Could not delete category')
   }
 
   revalidatePath('/categories')
+  await flash('success', 'Category deleted')
   redirect('/categories')
 }

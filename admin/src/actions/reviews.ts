@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import * as api from '@/lib/api'
 import { requireSession } from '@/lib/auth'
+import { errorMessage, flash } from '@/lib/flash'
 
 /**
  * Deciding what visitors get to see.
@@ -18,7 +19,13 @@ import { requireSession } from '@/lib/auth'
 
 export async function publish(id: number, isPublished: boolean): Promise<void> {
   await requireSession()
-  await api.setReviewPublished(id, isPublished)
+  try {
+    await api.setReviewPublished(id, isPublished)
+  } catch (error) {
+    await flash('error', errorMessage(error, 'Could not update the review'))
+    return
+  }
+  await flash('success', isPublished ? 'Review published' : 'Review hidden')
 
   revalidatePath('/reviews')
   revalidatePath('/places')
@@ -31,7 +38,13 @@ export async function remove(id: number): Promise<void> {
 
   // Offered, but hiding is the better answer: it keeps the record of what was
   // written and already judged, so the same review is not weighed twice.
-  await api.deleteReview(id)
+  try {
+    await api.deleteReview(id)
+  } catch (error) {
+    await flash('error', errorMessage(error, 'Could not delete the review'))
+    return
+  }
+  await flash('success', 'Review deleted')
 
   revalidatePath('/reviews')
   revalidatePath('/places')

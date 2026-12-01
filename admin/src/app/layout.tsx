@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { cookies } from 'next/headers'
 import { THEME_COOKIE, THEME_SCRIPT, isThemeChoice } from '@/lib/theme'
 import { fontVariables } from '@/lib/font'
+import { Toasts } from '@/components/toasts'
 import './globals.css'
 
 export const metadata: Metadata = {
@@ -30,6 +31,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body className="min-h-dvh antialiased" suppressHydrationWarning>
         {children}
+        <Toasts />
       </body>
     </html>
   )

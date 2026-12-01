@@ -6,6 +6,7 @@ import { requireSession } from '@/lib/auth'
 import { env } from '@/lib/env'
 import { PHOTO, checkFile, encode, uploadToImageKit } from '@/lib/imagekit'
 import type { ActionState } from './auth'
+import { errorMessage, fail, flash } from '@/lib/flash'
 
 /**
  * Place photos. The resizing and the ImageKit call live in lib/imagekit.ts,
@@ -25,11 +26,11 @@ export async function uploadImage(
   // POST endpoint and must refuse on its own.
   const imagekit = env.imagekit
   if (!imagekit) {
-    return { error: 'Photo upload is not configured - set IMAGEKIT_URL_ENDPOINT and IMAGEKIT_PRIVATE_KEY.' }
+    return fail('Photo upload is not configured - set IMAGEKIT_URL_ENDPOINT and IMAGEKIT_PRIVATE_KEY.')
   }
 
   const checked = checkFile(form.get('file'))
-  if ('error' in checked) return { error: checked.error }
+  if ('error' in checked) return fail(checked.error)
 
   try {
     const encoded = await encode(Buffer.from(await checked.file.arrayBuffer()), PHOTO)
@@ -62,10 +63,11 @@ export async function uploadImage(
       sort_order: sortOrder,
     })
   } catch (error) {
-    return { error: error instanceof Error ? error.message : 'Upload failed' }
+    return fail(error instanceof Error ? error.message : 'Upload failed')
   }
 
   revalidatePath(`/places/${placeId}`)
+  await flash('success', 'Photo uploaded')
   return {}
 }
 
@@ -74,7 +76,13 @@ export async function removeImage(placeId: number, imageId: number): Promise<voi
 
   // Only the row goes. The file stays on ImageKit so an accidental delete is
   // recoverable; clearing orphans is a separate, deliberate job.
-  await api.deleteImage(imageId)
+  try {
+    await api.deleteImage(imageId)
+  } catch (error) {
+    await flash('error', errorMessage(error, 'Could not remove the photo'))
+    return
+  }
+  await flash('success', 'Photo removed')
   revalidatePath(`/places/${placeId}`)
 }
 
@@ -94,6 +102,12 @@ export async function moveImage(
 
   ;[order[index], order[target]] = [order[target]!, order[index]!]
 
-  await api.reorderImages(placeId, order)
+  try {
+    await api.reorderImages(placeId, order)
+  } catch (error) {
+    await flash('error', errorMessage(error, 'Could not move the photo'))
+    return
+  }
+  await flash('success', 'Photo moved')
   revalidatePath(`/places/${placeId}`)
 }

@@ -11,6 +11,7 @@ import { ICON, checkFile, encode, uploadToImageKit } from '@/lib/imagekit'
 import { findBranchGroups, remainder } from '@/lib/branch-groups'
 import { validate } from '@/lib/validate'
 import type { ActionState } from './auth'
+import { errorMessage, fail, flash } from '@/lib/flash'
 
 /**
  * Brands: what a business's branches share. Same shape as the category
@@ -43,16 +44,17 @@ export async function createBrand(_state: ActionState, form: FormData): Promise<
   await requireSession()
 
   const parsed = validate(CreateBrandSchema, fields(form))
-  if (parsed.error) return { error: parsed.error }
+  if (parsed.error) return fail(parsed.error)
 
   let created
   try {
     created = await api.createBrand(parsed.data)
   } catch (error) {
-    return { error: error instanceof Error ? error.message : 'Could not create brand' }
+    return fail(error instanceof Error ? error.message : 'Could not create brand')
   }
 
   refresh()
+  await flash('success', 'Brand created')
   // To the editor, where the logo goes and the branches are listed.
   redirect(`/brands/${created.id}`)
 }
@@ -61,15 +63,16 @@ export async function updateBrand(id: number, _state: ActionState, form: FormDat
   await requireSession()
 
   const parsed = validate(UpdateBrandSchema, fields(form))
-  if (parsed.error) return { error: parsed.error }
+  if (parsed.error) return fail(parsed.error)
 
   try {
     await api.updateBrand(id, parsed.data)
   } catch (error) {
-    return { error: error instanceof Error ? error.message : 'Could not save brand' }
+    return fail(error instanceof Error ? error.message : 'Could not save brand')
   }
 
   refresh(id)
+  await flash('success', 'Brand saved')
   return {}
 }
 
@@ -84,11 +87,11 @@ export async function uploadBrandLogo(
 
   const imagekit = env.imagekit
   if (!imagekit) {
-    return { error: 'Logo upload is not configured - set IMAGEKIT_URL_ENDPOINT and IMAGEKIT_PRIVATE_KEY.' }
+    return fail('Logo upload is not configured - set IMAGEKIT_URL_ENDPOINT and IMAGEKIT_PRIVATE_KEY.')
   }
 
   const checked = checkFile(form.get('file'))
-  if ('error' in checked) return { error: checked.error }
+  if ('error' in checked) return fail(checked.error)
 
   try {
     const encoded = await encode(Buffer.from(await checked.file.arrayBuffer()), ICON)
@@ -100,17 +103,24 @@ export async function uploadBrandLogo(
     )
     await api.updateBrand(id, { logo: storagePath })
   } catch (error) {
-    return { error: error instanceof Error ? error.message : 'Upload failed' }
+    return fail(error instanceof Error ? error.message : 'Upload failed')
   }
 
   refresh(id)
+  await flash('success', 'Logo uploaded')
   return {}
 }
 
 /** Clears the logo. The file stays on ImageKit, as deleted photos do. */
 export async function removeBrandLogo(id: number): Promise<void> {
   await requireSession()
-  await api.updateBrand(id, { logo: null })
+  try {
+    await api.updateBrand(id, { logo: null })
+  } catch (error) {
+    await flash('error', errorMessage(error, 'Could not remove the logo'))
+    return
+  }
+  await flash('success', 'Logo removed')
   refresh(id)
 }
 
@@ -125,10 +135,11 @@ export async function deleteBrand(id: number, _state: ActionState, _form: FormDa
   try {
     await api.deleteBrand(id)
   } catch (error) {
-    return { error: error instanceof Error ? error.message : 'Could not delete brand' }
+    return fail(error instanceof Error ? error.message : 'Could not delete brand')
   }
 
   refresh()
+  await flash('success', 'Brand deleted')
   redirect('/brands')
 }
 
@@ -180,13 +191,13 @@ export async function makeBrandFromGroup(placeIds: number[], _state: ActionState
   try {
     places = await Promise.all(placeIds.map((id) => api.getPlace(id)))
   } catch (error) {
-    return { error: `${message(error, 'A place could not be read')} - reload the page.` }
+    return fail(`${message(error, 'A place could not be read')} - reload the page.`)
   }
 
   // Recomputed from the rows as they are now, not trusted from the page: a
   // place may have been renamed or given a brand since the list was drawn.
   const group = findBranchGroups(places).find((candidate) => candidate.places.length === places.length)
-  if (!group) return { error: 'These places no longer look like one business - reload the page.' }
+  if (!group) return fail('These places no longer look like one business - reload the page.')
 
   // What each place becomes, checked before anything is written.
   const changes = places.map((place) => {
@@ -203,7 +214,7 @@ export async function makeBrandFromGroup(placeIds: number[], _state: ActionState
   })
   for (const { place, split } of changes) {
     const checked = validate(UpdatePlaceSchema, { brand_id: 1, ...split })
-    if (checked.error) return { error: `"${place.slug}" would not save: ${checked.error}` }
+    if (checked.error) return fail(`"${place.slug}" would not save: ${checked.error}`)
   }
 
   const shared = {
@@ -223,12 +234,12 @@ export async function makeBrandFromGroup(placeIds: number[], _state: ActionState
   } catch (error) {
     // A place or an earlier brand may already have the obvious slug.
     if (!(error instanceof api.ApiError) || !/slug/i.test(error.message)) {
-      return { error: message(error, 'Could not create the brand') }
+      return fail(message(error, 'Could not create the brand'))
     }
     try {
       brand = await api.createBrand({ slug: `${base}-brand`, name: group.name, ...shared })
     } catch (retry) {
-      return { error: message(retry, 'Could not create the brand') }
+      return fail(message(retry, 'Could not create the brand'))
     }
   }
 
@@ -247,14 +258,15 @@ export async function makeBrandFromGroup(placeIds: number[], _state: ActionState
       const clean = undone.every((result) => result.status === 'fulfilled')
       if (clean) await api.deleteBrand(brand.id).catch(() => {})
       refresh()
-      return {
-        error: clean
+      return fail(
+        clean
           ? `Could not link "${place.slug}": ${message(error, 'save failed')}. Nothing was changed.`
           : `Could not link "${place.slug}": ${message(error, 'save failed')}. Undoing the others also failed - check the brand "${brand.slug}" and its places by hand.`,
-      }
+      )
     }
   }
 
   refresh(brand.id)
+  await flash('success', `Brand created from ${places.length} places`)
   redirect(`/brands/${brand.id}`)
 }

@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useFormStatus } from 'react-dom'
+import { toast } from '@yusufceng1z/ding-react'
 import { resolveMapLink } from '@/actions/map-link'
 import { needsResolving, parseMapLink } from '@/lib/map-link'
 import { Button, Field, Input, Textarea } from './ui'
@@ -127,6 +128,12 @@ export function CoordinateFields({ lat, lng }: { lat?: number | null; lng?: numb
   const [status, setStatus] = useState<{ tone: 'ok' | 'bad'; message: string } | null>(null)
   const [looking, setLooking] = useState(false)
 
+  /** The line under the field, and a toast like every other action. */
+  function report(next: { tone: 'ok' | 'bad'; message: string }) {
+    setStatus(next)
+    toast[next.tone === 'ok' ? 'success' : 'error'](next.message)
+  }
+
   async function useLink(value: string) {
     const text = value.trim()
     if (!text) return
@@ -139,7 +146,7 @@ export function CoordinateFields({ lat, lng }: { lat?: number | null; lng?: numb
     }
 
     if (!needsResolving(text)) {
-      setStatus({ tone: 'bad', message: 'No coordinates in that link' })
+      report({ tone: 'bad', message: 'No coordinates in that link' })
       return
     }
 
@@ -149,9 +156,9 @@ export function CoordinateFields({ lat, lng }: { lat?: number | null; lng?: numb
     try {
       const result = await resolveMapLink(text)
       if (result.coordinates) apply(result.coordinates)
-      else setStatus({ tone: 'bad', message: result.error })
+      else report({ tone: 'bad', message: result.error })
     } catch {
-      setStatus({ tone: 'bad', message: 'Could not open that link' })
+      report({ tone: 'bad', message: 'Could not open that link' })
     } finally {
       setLooking(false)
     }
@@ -160,7 +167,7 @@ export function CoordinateFields({ lat, lng }: { lat?: number | null; lng?: numb
   function apply(found: { lat: number; lng: number }) {
     setLatitude(found.lat)
     setLongitude(found.lng)
-    setStatus({ tone: 'ok', message: `Found ${found.lat}, ${found.lng}` })
+    report({ tone: 'ok', message: `Found ${found.lat}, ${found.lng}` })
   }
 
   return (
