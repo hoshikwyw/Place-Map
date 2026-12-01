@@ -14,6 +14,11 @@
 -- The brand's own name is matched by the API instead (routes/search.ts): it
 -- lives in another table, and a generated column can only read its own row.
 
+-- One transaction: between the drop and the add, search has no column to
+-- read. The SQL editor runs a pasted file as one transaction already; psql -f
+-- does not, hence the explicit begin/commit.
+begin;
+
 alter table places drop column if exists search_text;
 
 alter table places
@@ -24,5 +29,7 @@ alter table places
     || ' ' || jsonb_values_text(coalesce(description, '{}'::jsonb))
     || ' ' || coalesce(address, '')
   ) stored;
+
+commit;
 
 comment on column places.search_text is 'Every locale of name, branch and description, plus the address. Filtered with ILIKE by /v1/search, the assistant and the dashboard.';

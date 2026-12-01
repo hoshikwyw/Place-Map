@@ -26,7 +26,10 @@ function fields(form: FormData) {
     // Null, not absent, when cleared: an update must be able to turn a branch
     // back into an independent place.
     brand_id: number(form, 'brand_id'),
-    branch: localized(form, 'branch'),
+    // A branch name only means something beside a brand. Clearing the brand
+    // clears it too - otherwise the now-independent place would still read
+    // "Shwe Ba · Junction City" everywhere.
+    branch: number(form, 'brand_id') ? localized(form, 'branch') : null,
     description: localized(form, 'description'),
     address: text(form, 'address'),
     lat: number(form, 'lat'),

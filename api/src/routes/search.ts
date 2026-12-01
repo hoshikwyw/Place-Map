@@ -46,7 +46,11 @@ search.get('/', async (c) => {
   const fallback = c.env.DEFAULT_LANG
   const supabase = db(c.env)
 
-  const term = escapeLike(q)
+  // Quotes go with the other PostgREST syntax (the match below is quoted), and
+  // surrounding spaces too - a term of only quotes or spaces used to reach the
+  // filter as "**" or "* *" and match nearly every place. Checked for empty
+  // after all of that, not before.
+  const term = escapeLike(q).replace(/"/g, '').trim()
   if (!term) {
     return list(c, [], { page, limit, total: 0, has_more: false }, CACHE_CONTROL.search)
   }
@@ -76,10 +80,9 @@ search.get('/', async (c) => {
   // Quoted in the or() filter so a full stop or a space in the term stays part
   // of the value; escapeLike has already removed what PostgREST would read as
   // syntax, and the quote itself goes too.
-  const quoted = term.replace(/"/g, '')
   const matches = brandIds.length
-    ? `search_text.ilike."*${quoted}*",brand_id.in.(${brandIds.join(',')})`
-    : `search_text.ilike."*${quoted}*"`
+    ? `search_text.ilike."*${term}*",brand_id.in.(${brandIds.join(',')})`
+    : `search_text.ilike."*${term}*"`
 
   const { from, to } = paginate(page, limit, 0)
   const { data, error, count } = await fetchPage(
@@ -89,6 +92,9 @@ search.get('/', async (c) => {
           .from('places')
           .select(PLACE_COLUMNS, { count: 'exact' })
           .eq('is_active', true)
+          // A hidden category hides its places from search too, as from every
+          // list - and a brand-name match must not bring them back.
+          .eq('category.is_active', true)
           .or(matches),
         filters,
       )

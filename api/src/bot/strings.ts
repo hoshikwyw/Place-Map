@@ -70,8 +70,12 @@ const en = {
 
   // Branches: the same business at other locations. The buttons below the
   // card open them, so the line only has to say they are there.
-  otherBranches: (count: number) =>
-    count === 1 ? '🏪 1 other branch - below' : `🏪 ${count} other branches - below`,
+  otherBranches: (count: number, shown: number) =>
+    count === 1
+      ? '🏪 1 other branch - below'
+      : shown < count
+        ? `🏪 ${count} other branches - ${shown} below`
+        : `🏪 ${count} other branches - below`,
 }
 
 type Strings = typeof en
@@ -125,7 +129,10 @@ const my: Partial<Strings> = {
     meters < 1000 ? `${meters} မီတာ` : `${(meters / 1000).toFixed(1)} ကီလိုမီတာ`,
   places: () => 'နေရာ',
 
-  otherBranches: (count: number) => `🏪 အခြား ဆိုင်ခွဲ ${count} ခု - အောက်တွင်`,
+  otherBranches: (count: number, shown: number) =>
+    shown < count
+      ? `🏪 အခြား ဆိုင်ခွဲ ${count} ခု - ${shown} ခု အောက်တွင်`
+      : `🏪 အခြား ဆိုင်ခွဲ ${count} ခု - အောက်တွင်`,
 }
 
 const LOCALES: Record<string, Partial<Strings>> = { en, my }

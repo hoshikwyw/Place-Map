@@ -8,10 +8,13 @@ import { ErrorText, SuccessMark } from './feedback'
 /** The longest "another branch of" answer: a place's name, not a message. */
 const BRANCH_OF_MAX = 80
 /**
- * What the note box gives up so that answer, plus its label, still fits the
- * API's note limit once it is put in front of the note.
+ * What the note box gives up so that answer still fits the API's note limit
+ * once it is put in front of the note: its label, the longest answer, and the
+ * blank line between. Worked out from the real prefix rather than guessed - a
+ * guessed 100 was one short, and an over-long note is a 400 the visitor can
+ * do nothing about. The label is the same in both languages (i18n.ts).
  */
-const NOTE_ROOM = 100
+const NOTE_ROOM = t('en').suggest.branchOfLine('').length + BRANCH_OF_MAX + '\n\n'.length
 
 /**
  * The form a visitor fills in, posted straight to the API from the browser.

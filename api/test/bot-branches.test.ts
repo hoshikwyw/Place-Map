@@ -54,6 +54,13 @@ describe('a branch on the bot', () => {
     expect(text).toContain('2 other branches - below')
   })
 
+  it('gives the true count, and how many have a button, when there are more than six', () => {
+    // A brand of 10: nine others, but `branches` and the keyboard both stop short.
+    const many = Array.from({ length: 9 }, (_, i) => summary({ id: 100 + i, branch: `B${i}` }))
+    const text = formatPlace(place({ brand: { ...brand, branch_count: 10 }, branches: many }), 'en')
+    expect(text).toContain('9 other branches - 6 below')
+  })
+
   it('says nothing about branches for an independent place', () => {
     const text = formatPlace(place({ brand: null, branch: null, branches: [] }), 'en')
     expect(text).toContain('<b>Shwe Ba</b>')

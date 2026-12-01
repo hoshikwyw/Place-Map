@@ -27,7 +27,9 @@ brands.get('/', async (c) => {
   const rows = await cached(c.env, cacheKey.brandList(lang), 300, async () => {
     const supabase = db(c.env)
     const [brandRows, branchRows] = await Promise.all([
-      supabase.from('brands').select(BRAND_COLUMNS).eq('is_active', true).order('slug', { ascending: true }).limit(BRANCHES_MAX),
+      // No limit here: brands with no live branch are filtered out below, and a
+      // cap applied first could spend itself on those.
+      supabase.from('brands').select(BRAND_COLUMNS).eq('is_active', true).order('slug', { ascending: true }),
       // Live branches only - the same two conditions as every public list.
       supabase
         .from('places')
@@ -63,6 +65,10 @@ brands.get('/:slug', async (c) => {
   const slug = c.req.param('slug')
   const lang = c.get('lang')
   const fallback = c.env.DEFAULT_LANG
+
+  // No real slug starts with "_" (SlugSchema), and "_list" would read the brand
+  // list's own cache entry back as if it were a brand.
+  if (slug.startsWith('_')) throw notFound(`Brand '${slug}' not found`)
 
   const brand = await cached(c.env, cacheKey.brand(slug, lang), 300, async () => {
     const supabase = db(c.env)

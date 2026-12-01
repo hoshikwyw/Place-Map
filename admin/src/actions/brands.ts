@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { CreateBrandSchema, UpdateBrandSchema } from '@place-map/shared'
+import { CreateBrandSchema, UpdateBrandSchema, UpdatePlaceSchema } from '@place-map/shared'
 import * as api from '@/lib/api'
 import { requireSession } from '@/lib/auth'
 import { env } from '@/lib/env'
@@ -114,27 +114,49 @@ export async function removeBrandLogo(id: number): Promise<void> {
   refresh(id)
 }
 
-export async function deleteBrand(id: number): Promise<void> {
+/**
+ * Refused by the API while branches still point here. The refusal comes back
+ * as a message on the page: thrown, it became a bare error screen, since
+ * production Next.js hides a server action's error text.
+ */
+export async function deleteBrand(id: number, _state: ActionState, _form: FormData): Promise<ActionState> {
   await requireSession()
 
-  // Refused by the API while branches still point here, with a message
-  // written to be shown as-is.
-  await api.deleteBrand(id)
+  try {
+    await api.deleteBrand(id)
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : 'Could not delete brand' }
+  }
 
   refresh()
   redirect('/brands')
 }
 
-/** A URL-safe slug from a name; Myanmar-only names fall back to a stamped one. */
+/**
+ * A URL-safe slug from a name, or '' when nothing Latin is left (a Myanmar-only
+ * name). Cut to length before the hyphens are trimmed, so a cut that lands on
+ * a hyphen cannot leave one at the end - which the API refuses.
+ */
 function slugify(name: string | undefined): string {
-  const slug = (name ?? '')
+  return (name ?? '')
     .normalize('NFKD')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
     .slice(0, 60)
-  return slug || `brand-${Date.now()}`
+    .replace(/^-+|-+$/g, '')
 }
+
+/** The words every slug starts with: "shwe-ba" from "shwe-ba" and "shwe-ba-sanchaung". */
+function commonSlug(slugs: string[]): string {
+  const parts = slugs.map((slug) => slug.split('-'))
+  const shared: string[] = []
+  for (let i = 0; parts.every((words) => words[i] !== undefined && words[i] === parts[0]![i]); i++) {
+    shared.push(parts[0]![i]!)
+  }
+  return shared.join('-').slice(0, 60).replace(/-+$/, '')
+}
+
+const message = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback)
 
 /**
  * Turns a suggested group (lib/branch-groups.ts) into a brand in one step: the
@@ -142,36 +164,32 @@ function slugify(name: string | undefined): string {
  * place named "Shwe Ba Sanchaung" becomes "Shwe Ba" with the branch name
  * "Sanchaung" - otherwise it would read "Shwe Ba Sanchaung · …" forever.
  *
+ * All or nothing. Every change is worked out and validated before anything is
+ * written; if a place still fails to save partway through, the places already
+ * linked are put back as they were and the new brand is deleted. Otherwise a
+ * half-linked group would drop out of the suggestions - its linked places no
+ * longer count - and pressing the button again would make a second brand.
+ *
  * The brand takes the first description, website and links it finds among the
  * places; each place keeps its own as well, and those still win on its page.
- * Everything is editable afterwards, which is where this lands.
  */
-export async function makeBrandFromGroup(placeIds: number[]): Promise<void> {
+export async function makeBrandFromGroup(placeIds: number[], _state: ActionState, _form: FormData): Promise<ActionState> {
   await requireSession()
 
-  const places = await Promise.all(placeIds.map((id) => api.getPlace(id)))
+  let places
+  try {
+    places = await Promise.all(placeIds.map((id) => api.getPlace(id)))
+  } catch (error) {
+    return { error: `${message(error, 'A place could not be read')} - reload the page.` }
+  }
+
   // Recomputed from the rows as they are now, not trusted from the page: a
   // place may have been renamed or given a brand since the list was drawn.
   const group = findBranchGroups(places).find((candidate) => candidate.places.length === places.length)
-  if (!group) throw new Error('These places no longer look like one business - reload the page.')
+  if (!group) return { error: 'These places no longer look like one business - reload the page.' }
 
-  const shared = {
-    description: places.find((place) => place.description)?.description ?? null,
-    website: places.find((place) => place.website)?.website ?? null,
-    links: places.find((place) => place.links?.length)?.links ?? [],
-  }
-
-  const base = slugify(group.name.en ?? Object.values(group.name)[0])
-  let brand
-  try {
-    brand = await api.createBrand({ slug: base, name: group.name, ...shared })
-  } catch (error) {
-    // A place or an earlier brand may already have the obvious slug.
-    if (!(error instanceof api.ApiError) || !/slug/i.test(error.message)) throw error
-    brand = await api.createBrand({ slug: `${base}-brand`.slice(0, 80), name: group.name, ...shared })
-  }
-
-  for (const place of places) {
+  // What each place becomes, checked before anything is written.
+  const changes = places.map((place) => {
     const name = { ...place.name }
     const branch: Record<string, string> = {}
     for (const [locale, brandName] of Object.entries(group.name)) {
@@ -181,10 +199,60 @@ export async function makeBrandFromGroup(placeIds: number[]): Promise<void> {
         name[locale] = brandName
       }
     }
-    await api.updatePlace(place.id, {
-      brand_id: brand.id,
-      ...(Object.keys(branch).length > 0 ? { name, branch } : {}),
-    })
+    return { place, split: Object.keys(branch).length > 0 ? { name, branch } : {} }
+  })
+  for (const { place, split } of changes) {
+    const checked = validate(UpdatePlaceSchema, { brand_id: 1, ...split })
+    if (checked.error) return { error: `"${place.slug}" would not save: ${checked.error}` }
+  }
+
+  const shared = {
+    description: places.find((place) => place.description)?.description ?? null,
+    website: places.find((place) => place.website)?.website ?? null,
+    links: places.find((place) => place.links?.length)?.links ?? [],
+  }
+  const base =
+    slugify(group.name.en) ||
+    slugify(Object.values(group.name)[0]) ||
+    commonSlug(places.map((place) => place.slug)) ||
+    `brand-${Date.now()}`
+
+  let brand
+  try {
+    brand = await api.createBrand({ slug: base, name: group.name, ...shared })
+  } catch (error) {
+    // A place or an earlier brand may already have the obvious slug.
+    if (!(error instanceof api.ApiError) || !/slug/i.test(error.message)) {
+      return { error: message(error, 'Could not create the brand') }
+    }
+    try {
+      brand = await api.createBrand({ slug: `${base}-brand`, name: group.name, ...shared })
+    } catch (retry) {
+      return { error: message(retry, 'Could not create the brand') }
+    }
+  }
+
+  const linked: typeof places = []
+  for (const { place, split } of changes) {
+    try {
+      await api.updatePlace(place.id, { brand_id: brand.id, ...split })
+      linked.push(place)
+    } catch (error) {
+      // Put back what was done, then the brand itself.
+      const undone = await Promise.allSettled([
+        ...linked.map((done) =>
+          api.updatePlace(done.id, { brand_id: done.brand_id ?? null, name: done.name, branch: done.branch ?? null }),
+        ),
+      ])
+      const clean = undone.every((result) => result.status === 'fulfilled')
+      if (clean) await api.deleteBrand(brand.id).catch(() => {})
+      refresh()
+      return {
+        error: clean
+          ? `Could not link "${place.slug}": ${message(error, 'save failed')}. Nothing was changed.`
+          : `Could not link "${place.slug}": ${message(error, 'save failed')}. Undoing the others also failed - check the brand "${brand.slug}" and its places by hand.`,
+      }
+    }
   }
 
   refresh(brand.id)

@@ -8,6 +8,7 @@ import {
   type Place,
   type PriceWords,
 } from '@place-map/shared'
+import { BRANCH_BUTTONS } from './keyboards.js'
 import { escapeHtml } from './telegram.js'
 import { dayLabels, strings } from './strings.js'
 
@@ -136,8 +137,13 @@ function build(
 
   // The sister branches are buttons on this card (keyboards.ts); this says so.
   // An older cached place has no `branches` at all, hence the default.
-  const sisters = place.branches?.length ?? 0
-  if (sisters > 0) lines.push('', t.otherBranches(sisters))
+  // The true number of other branches (the brand's count), and how many of
+  // them have a button: `branches` stops at 20 and the keyboard at six, so
+  // counting the buttons would undercount and counting `branches` would
+  // promise buttons that are not there.
+  const shown = Math.min(place.branches?.length ?? 0, BRANCH_BUTTONS)
+  const others = place.brand ? Math.max(place.brand.branch_count - 1, shown) : shown
+  if (shown > 0) lines.push('', t.otherBranches(others, shown))
 
   const hours = formatHours(place.opening_hours, lang)
   if (hours) {

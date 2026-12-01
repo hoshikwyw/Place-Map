@@ -48,6 +48,18 @@ describe('findBranchGroups', () => {
     expect(findBranchGroups([place({ en: 'Shwe Ba' }), place({ en: 'Shwe Bakery' })])).toEqual([])
   })
 
+  it('does not treat a one-word name as the start of others - "Cafe" is a kind of place', () => {
+    expect(findBranchGroups([place({ en: 'Cafe' }), place({ en: 'Cafe Amazon' }), place({ en: 'Cafe Sanchaung' })])).toEqual([])
+    // ...which also leaves a real pair among them free to be found.
+    const groups = findBranchGroups([place({ en: 'Cafe' }), place({ en: 'Cafe Amazon' }), place({ en: 'Cafe Amazon Junction' })])
+    expect(names(groups)).toEqual([['Cafe Amazon', 'Cafe Amazon Junction']])
+  })
+
+  it('needs a long one-word name before two identical ones count as one business', () => {
+    expect(findBranchGroups([place({ en: 'Cafe' }), place({ en: 'Cafe' })])).toEqual([])
+    expect(findBranchGroups([place({ en: 'Starbucks' }), place({ en: 'Starbucks' })])).toHaveLength(1)
+  })
+
   it('ignores names too short to mean one business', () => {
     expect(findBranchGroups([place({ en: 'Bar' }), place({ en: 'Bar Sanchaung' })])).toEqual([])
   })
@@ -86,5 +98,20 @@ describe('remainder', () => {
     expect(remainder('Shwe Ba Sanchaung', 'Shwe Ba')).toBe('Sanchaung')
     expect(remainder('Shwe Ba', 'Shwe Ba')).toBeNull()
     expect(remainder('Other Place', 'Shwe Ba')).toBeNull()
+  })
+
+  it('leaves the joining punctuation with the brand', () => {
+    expect(remainder('Shwe Ba (Sanchaung)', 'Shwe Ba')).toBe('Sanchaung')
+    expect(remainder('Shwe Ba - Sanchaung', 'Shwe Ba')).toBe('Sanchaung')
+    expect(remainder('Shwe Ba, Ahlone', 'Shwe Ba')).toBe('Ahlone')
+  })
+
+  it('matches the brand the way groups do - case, punctuation and spacing aside', () => {
+    expect(remainder('shwe ba (Ahlone)', 'Shwe-Ba')).toBe('Ahlone')
+    expect(remainder('Shwe  Ba Sanchaung', 'Shwe Ba')).toBe('Sanchaung')
+  })
+
+  it('never splits inside a word', () => {
+    expect(remainder('Shwe Bakery', 'Shwe Ba')).toBeNull()
   })
 })

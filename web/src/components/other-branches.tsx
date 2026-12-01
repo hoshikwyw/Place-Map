@@ -20,13 +20,14 @@ export function OtherBranches({
   locale,
   timeZone,
 }: {
-  branches: PlaceSummary[]
+  /** Absent on a place cached before brands existed - treated as none. */
+  branches: PlaceSummary[] | undefined
   /** For the link to the brand's page, where every branch is listed and can be sorted by distance. */
   brand: BrandRef | null
   locale: Locale
   timeZone: string
 }) {
-  if (branches.length === 0) return null
+  if (!branches || branches.length === 0) return null
   const text = t(locale)
 
   return (

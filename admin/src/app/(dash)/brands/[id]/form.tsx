@@ -26,6 +26,9 @@ export function BrandForm({
   const primary = locales[0] ?? 'en'
 
   const [state, action] = useActionState(editing ? updateBrand.bind(null, brand.id) : createBrand, {})
+  // Its own state: a refused delete ("still has branches") is a message for
+  // the danger zone, not for the edit form above it.
+  const [deleteState, deleteAction] = useActionState(deleteBrand.bind(null, brand?.id ?? 0), {})
 
   return (
     <>
@@ -143,8 +146,9 @@ export function BrandForm({
             Refused while any place still points at it - unlink or move those first. Hiding it instead
             keeps everything and takes it off the site immediately.
           </p>
-          <form action={deleteBrand.bind(null, brand.id)}>
+          <form action={deleteAction} className="space-y-3">
             <DeleteButton confirm={`Delete "${brand.slug}"? This cannot be undone.`} />
+            <ErrorBanner message={deleteState.error} />
           </form>
         </Card>
       )}

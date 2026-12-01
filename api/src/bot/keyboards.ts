@@ -293,7 +293,7 @@ function linkText(link: PlaceLink, lang: string): string {
 }
 
 /** The most sister branches shown as buttons - three rows of two. */
-const BRANCH_BUTTONS = 6
+export const BRANCH_BUTTONS = 6
 
 /**
  * Opens another place while keeping where "Back" goes. A sister branch is

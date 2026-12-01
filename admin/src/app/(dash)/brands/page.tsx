@@ -1,12 +1,11 @@
 import Link from 'next/link'
-import { makeBrandFromGroup } from '@/actions/brands'
 import { listAllPlaces, listBrands } from '@/lib/api'
 import { findBranchGroups } from '@/lib/branch-groups'
-import { ConfirmButton } from '@/components/form-parts'
 import { imageUrl } from '@/lib/image-url'
 import { LOCALES } from '@/lib/form'
 import { CardGrid, RecordCard } from '@/components/record-card'
 import { Badge, Card, Empty, PageHeader } from '@/components/ui'
+import { MakeBrandForm } from './make-brand-form'
 
 export const dynamic = 'force-dynamic'
 
@@ -50,13 +49,11 @@ export default async function BrandsPage() {
                     {group.places.map((place) => `${label(place.name)}${place.address ? ` (${place.address})` : ''}`).join(' · ')}
                   </p>
                 </div>
-                <form action={makeBrandFromGroup.bind(null, group.places.map((place) => place.id))}>
-                  <ConfirmButton
-                    confirm={`Make "${label(group.name)}" a brand and link these ${group.places.length} places to it?`}
-                  >
-                    Make a brand
-                  </ConfirmButton>
-                </form>
+                <MakeBrandForm
+                  placeIds={group.places.map((place) => place.id)}
+                  name={label(group.name)}
+                  count={group.places.length}
+                />
               </li>
             ))}
           </ul>

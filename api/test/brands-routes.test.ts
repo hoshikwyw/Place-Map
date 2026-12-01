@@ -104,6 +104,10 @@ describe('GET /v1/brands/:slug', () => {
     expect(places).toContain('category.is_active=eq.true')
   })
 
+  it('is a 404 for "_list", which is the cache key of the brand list', async () => {
+    expect((await get('/v1/brands/_list?lang=en')).status).toBe(404)
+  })
+
   it('is a 404 for a brand that is missing or hidden', async () => {
     brandRows = []
     expect((await get('/v1/brands/nope')).status).toBe(404)
@@ -146,6 +150,22 @@ describe('search by brand name', () => {
     brandRows = [{ id: 7, name: { en: 'Shwe Ba' } }]
     await get('/v1/search?q=shwe')
     expect(asked.find((q) => q.startsWith('/rest/v1/places'))).toContain('brand_id.in.(7)')
+  })
+
+  it('leaves out places in hidden categories, brand match or not', async () => {
+    brandRows = [{ id: 7, name: { en: 'Shwe Ba' } }]
+    await get('/v1/search?q=shwe')
+    expect(asked.find((q) => q.startsWith('/rest/v1/places'))).toContain('category.is_active=eq.true')
+  })
+
+  it('treats a term of only quotes or spaces as empty, not as "match everything"', async () => {
+    // Spaces alone are already refused by validation (400); quotes got through.
+    for (const q of ['""', '" "']) {
+      asked = []
+      const response = await get(`/v1/search?q=${encodeURIComponent(q)}`)
+      expect(response.status).toBe(200)
+      expect(asked.some((path) => path.startsWith('/rest/v1/places'))).toBe(false)
+    }
   })
 
   it('searches the text alone when no brand matches', async () => {
