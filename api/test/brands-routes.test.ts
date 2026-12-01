@@ -70,6 +70,8 @@ beforeEach(() => {
     const single = new Headers(init?.headers).get('Accept')?.includes('vnd.pgrst.object')
     if (url.pathname === '/rest/v1/brands') return single ? json(brandRows[0] ?? null) : json(brandRows)
     if (url.pathname === '/rest/v1/places') return json(placeRows)
+    // The assistant reads the category names to understand "cafes near me".
+    if (url.pathname === '/rest/v1/categories') return json([])
     throw new Error(`unexpected request to ${url.pathname}`)
   })
 })
@@ -174,5 +176,25 @@ describe('search by brand name', () => {
     const places = asked.find((q) => q.startsWith('/rest/v1/places')) ?? ''
     expect(places).toContain('search_text.ilike')
     expect(places).not.toContain('brand_id.in')
+  })
+})
+
+describe('the assistant (the bot’s typed search) by brand name', () => {
+  beforeEach(() => {
+    placeRows = []
+  })
+
+  it('matches each keyword in the place text or its brand name', async () => {
+    brandRows = [{ id: 7, name: { en: 'Shwe Ba' } }]
+    await get('/v1/assistant?q=shwe')
+    const places = asked.find((q) => q.startsWith('/rest/v1/places')) ?? ''
+    expect(places).toContain('search_text.ilike."*shwe*",brand_id.in.(7)')
+  })
+
+  it('keeps one condition per keyword, so several keywords narrow together', async () => {
+    brandRows = [{ id: 7, name: { en: 'Shwe Ba' } }]
+    await get('/v1/assistant?q=shwe garden')
+    const places = asked.find((q) => q.startsWith('/rest/v1/places')) ?? ''
+    expect(places.split('or=(').length - 1).toBe(2)
   })
 })

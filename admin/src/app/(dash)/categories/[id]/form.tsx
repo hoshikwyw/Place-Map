@@ -23,6 +23,9 @@ export function CategoryForm({
     editing ? updateCategory.bind(null, category.id) : createCategory,
     {},
   )
+  // Its own state: a refused delete ("still holds places") belongs in the
+  // danger zone, not under the edit form.
+  const [deleteState, deleteAction] = useActionState(deleteCategory.bind(null, category?.id ?? 0), {})
 
   return (
     <>
@@ -97,8 +100,9 @@ export function CategoryForm({
           {/* A separate form: a delete button inside the edit form would submit
               the edit action, and browsers give the first submit button the
               Enter key. */}
-          <form action={deleteCategory.bind(null, category.id)}>
+          <form action={deleteAction} className="space-y-3">
             <DeleteButton confirm={`Delete "${category.slug}"? This cannot be undone.`} />
+            <ErrorBanner message={deleteState.error} />
           </form>
         </Card>
       )}

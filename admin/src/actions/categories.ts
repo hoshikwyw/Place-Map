@@ -119,12 +119,20 @@ export async function removeCategoryIcon(id: number): Promise<void> {
   revalidatePath('/categories')
 }
 
-export async function deleteCategory(id: number): Promise<void> {
+/**
+ * The API refuses this while the category still holds places, with a message
+ * written to be shown as-is - so it comes back as a message on the page.
+ * Thrown, it became a bare error screen: production Next.js hides a server
+ * action's error text.
+ */
+export async function deleteCategory(id: number, _state: ActionState, _form: FormData): Promise<ActionState> {
   await requireSession()
 
-  // The API refuses this while the category still holds places, and that error
-  // is written to be shown as-is.
-  await api.deleteCategory(id)
+  try {
+    await api.deleteCategory(id)
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : 'Could not delete category' }
+  }
 
   revalidatePath('/categories')
   redirect('/categories')

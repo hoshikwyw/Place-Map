@@ -81,3 +81,35 @@ export async function siblingBranches(env: Env, row: Row): Promise<Row[]> {
   if (error) throw internal(error.message)
   return (data ?? []) as Row[]
 }
+
+/** The live brands' names, every language - fetched once per request. */
+export async function liveBrandNames(env: Env): Promise<{ id: number; names: string[] }[]> {
+  const { data, error } = await db(env).from('brands').select('id, name').eq('is_active', true)
+  if (error) throw internal(error.message)
+  return (data ?? []).map((brand) => ({
+    id: Number(brand.id),
+    names: Object.values((brand.name ?? {}) as Record<string, unknown>).filter(
+      (value): value is string => typeof value === 'string',
+    ),
+  }))
+}
+
+/**
+ * Ids of the brands whose name, in any language, contains the term -
+ * case-insensitive, like the place match it is paired with.
+ */
+export function brandsMatching(brands: { id: number; names: string[] }[], term: string): number[] {
+  const needle = term.toLocaleLowerCase()
+  return brands.filter((brand) => brand.names.some((name) => name.toLocaleLowerCase().includes(needle))).map((brand) => brand.id)
+}
+
+/**
+ * The PostgREST filter for "this place matches the term": its own text, or a
+ * brand whose name matches. `term` must already be through escapeLike with
+ * quotes removed - it goes inside a quoted or() value.
+ */
+export function textOrBrand(term: string, brandIds: number[]): string {
+  return brandIds.length
+    ? `search_text.ilike."*${term}*",brand_id.in.(${brandIds.join(',')})`
+    : `search_text.ilike."*${term}*"`
+}

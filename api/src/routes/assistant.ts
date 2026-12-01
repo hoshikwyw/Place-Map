@@ -15,7 +15,7 @@ import { internal } from '../lib/errors.js'
 import { boundingBox, distanceMeters, type Point } from '../lib/geo.js'
 import { escapeLike } from '../lib/like.js'
 import { CACHE_CONTROL, item } from '../lib/response.js'
-import { branchCounts } from '../lib/brands.js'
+import { branchCounts, brandsMatching, liveBrandNames, textOrBrand } from '../lib/brands.js'
 import { toCategory, toPlaceSummary } from '../lib/serialize.js'
 import { parseQuery } from '../lib/validate.js'
 import type { AppBindings, Env } from '../types.js'
@@ -80,10 +80,13 @@ async function findPlaces(env: Env, lang: string, filters: Filters): Promise<Nea
 
   if (filters.categoryId !== null) query = query.eq('category_id', filters.categoryId)
 
-  for (const keyword of filters.keywords) {
-    const term = escapeLike(keyword)
-    if (term) query = query.ilike('search_text', `%${term}%`)
-  }
+  // Each keyword must match - the place's own text, or the name of its brand,
+  // so "shwe ba" in the bot finds a branch named after its street, as
+  // /v1/search does. One or() per keyword: PostgREST ANDs repeated filters,
+  // so the keywords still narrow the result together.
+  const terms = filters.keywords.map((keyword) => escapeLike(keyword).replace(/"/g, '').trim()).filter(Boolean)
+  const brands = terms.length > 0 ? await liveBrandNames(env) : []
+  for (const term of terms) query = query.or(textOrBrand(term, brandsMatching(brands, term)))
 
   if (filters.location && filters.radiusKm !== null) {
     const box = boundingBox(filters.location, filters.radiusKm)

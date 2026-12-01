@@ -6,29 +6,12 @@ import { applyPlaceFilters } from '../lib/filters.js'
 import { escapeLike } from '../lib/like.js'
 import { fetchPage } from '../lib/page.js'
 import { CACHE_CONTROL, list, paginate } from '../lib/response.js'
-import { toPlaceSummaries } from '../lib/brands.js'
+import { brandsMatching, liveBrandNames, textOrBrand, toPlaceSummaries } from '../lib/brands.js'
 import { parseQuery } from '../lib/validate.js'
 import type { AppBindings } from '../types.js'
 
 export const search = new Hono<AppBindings>()
 
-/**
- * Ids of the live brands whose name, in any language, contains the term -
- * case-insensitive, like the place match beside it.
- */
-async function brandsNamed(supabase: ReturnType<typeof db>, term: string): Promise<number[]> {
-  const { data, error } = await supabase.from('brands').select('id, name').eq('is_active', true)
-  if (error) throw internal(error.message)
-
-  const needle = term.toLocaleLowerCase()
-  return (data ?? [])
-    .filter((brand) =>
-      Object.values((brand.name ?? {}) as Record<string, unknown>).some(
-        (value) => typeof value === 'string' && value.toLocaleLowerCase().includes(needle),
-      ),
-    )
-    .map((brand) => Number(brand.id))
-}
 
 // GET /v1/search?q=...&category=...&page=1&limit=20
 //
@@ -75,14 +58,12 @@ search.get('/', async (c) => {
   // branch may well be named after its street rather than its brand. The
   // brands whose name matches are looked up here, and their branches join the
   // results. Brands are a short list; matching it here is one cheap query.
-  const brandIds = await brandsNamed(supabase, term)
+  const brandIds = brandsMatching(await liveBrandNames(c.env), term)
 
   // Quoted in the or() filter so a full stop or a space in the term stays part
   // of the value; escapeLike has already removed what PostgREST would read as
   // syntax, and the quote itself goes too.
-  const matches = brandIds.length
-    ? `search_text.ilike."*${term}*",brand_id.in.(${brandIds.join(',')})`
-    : `search_text.ilike."*${term}*"`
+  const matches = textOrBrand(term, brandIds)
 
   const { from, to } = paginate(page, limit, 0)
   const { data, error, count } = await fetchPage(
