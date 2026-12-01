@@ -1,7 +1,8 @@
 import Link from 'next/link'
-import { publish, remove } from '@/actions/reviews'
-import { listAllPlaces, listReviews } from '@/lib/api'
-import { LOCALES } from '@/lib/form'
+import { bulkReviews, publish, remove } from '@/actions/reviews'
+import { listReviews } from '@/lib/api'
+import { BarButton, BarDivider, BulkRow, BulkSelect, BulkTick } from '@/components/bulk-select'
+import { InboxPlaceLine } from '@/components/inbox-place'
 import { Badge, Card, Empty, PageHeader } from '@/components/ui'
 import { DeleteButton } from '@/components/form-parts'
 import { ActionButton } from '../suggestions/action-button'
@@ -51,15 +52,8 @@ export default async function ReviewsPage({
   const { tab: raw } = await searchParams
   const tab: Tab = isTab(raw) ? raw : 'waiting'
 
-  const [reviews, places] = await Promise.all([
-    listReviews(tab === 'all' ? undefined : tab === 'published'),
-    listAllPlaces(),
-  ])
-
-  const primary = LOCALES[0] ?? 'en'
-  const place = new Map(
-    places.map((row) => [row.id, row.name[primary] ?? Object.values(row.name)[0] ?? row.slug]),
-  )
+  // Each review arrives with its place (name, branch, photo) - the list joins it.
+  const reviews = await listReviews(tab === 'all' ? undefined : tab === 'published')
 
   return (
     <>
@@ -94,61 +88,70 @@ export default async function ReviewsPage({
           </Empty>
         </Card>
       ) : (
-        <ul className="space-y-3">
-          {reviews.map((review) => (
-            <li key={review.id}>
-              <Card>
-                <div className="mb-2 flex flex-wrap items-center gap-2">
-                  <Stars rating={review.rating} />
-                  {review.is_published ? (
-                    <Badge>published</Badge>
-                  ) : (
-                    <Badge tone="warn">not visible</Badge>
+        <BulkSelect
+          ids={reviews.map((review) => review.id)}
+          action={bulkReviews}
+          noun="review"
+          controls={
+            <>
+              {tab !== 'published' && <BarButton op="publish">Publish</BarButton>}
+              {tab !== 'waiting' && <BarButton op="hide">Hide</BarButton>}
+              <BarDivider />
+              <BarButton op="delete" danger confirm="Delete the ticked reviews? Hiding them keeps the record instead.">
+                Delete
+              </BarButton>
+            </>
+          }
+        >
+          <ul className="space-y-3">
+            {reviews.map((review) => (
+              <BulkRow key={review.id} id={review.id}>
+                <Card>
+                  <div className="mb-2 flex flex-wrap items-center gap-2">
+                    <BulkTick id={review.id} label={`the ${review.rating}-star review`} />
+                    <Stars rating={review.rating} />
+                    {review.is_published ? (
+                      <Badge>published</Badge>
+                    ) : (
+                      <Badge tone="warn">not visible</Badge>
+                    )}
+                    <span className="ml-auto text-xs text-[var(--color-muted)]">
+                      {WHEN.format(new Date(review.created_at))}
+                    </span>
+                  </div>
+
+                  <InboxPlaceLine place={review.place} placeId={review.place_id} />
+
+                  {review.comment && (
+                    // Whitespace kept: people write in paragraphs.
+                    <p className="mt-2 whitespace-pre-wrap text-sm">{review.comment}</p>
                   )}
-                  <span className="ml-auto text-xs text-[var(--color-muted)]">
-                    {WHEN.format(new Date(review.created_at))}
-                  </span>
-                </div>
 
-                <p className="text-sm text-[var(--color-muted)]">
-                  About{' '}
-                  <Link
-                    href={`/places/${review.place_id}`}
-                    className="font-bold text-[var(--color-accent)] hover:underline"
-                  >
-                    {place.get(review.place_id) ?? `place ${review.place_id}`}
-                  </Link>
-                </p>
+                  <p className="mt-2 text-xs text-[var(--color-muted)]">
+                    {review.author ? (
+                      <>
+                        Signed <span className="font-semibold text-[var(--color-ink)]">{review.author}</span>{' '}
+                        &mdash; a name they typed, not an identity
+                      </>
+                    ) : (
+                      'Left anonymously'
+                    )}
+                  </p>
 
-                {review.comment && (
-                  // Whitespace kept: people write in paragraphs.
-                  <p className="mt-2 whitespace-pre-wrap text-sm">{review.comment}</p>
-                )}
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                    <form action={publish.bind(null, review.id, !review.is_published)}>
+                      <ActionButton label={review.is_published ? 'Hide' : 'Publish'} />
+                    </form>
 
-                <p className="mt-2 text-xs text-[var(--color-muted)]">
-                  {review.author ? (
-                    <>
-                      Signed <span className="font-semibold text-[var(--color-ink)]">{review.author}</span>{' '}
-                      &mdash; a name they typed, not an identity
-                    </>
-                  ) : (
-                    'Left anonymously'
-                  )}
-                </p>
-
-                <div className="mt-4 flex flex-wrap items-center gap-2">
-                  <form action={publish.bind(null, review.id, !review.is_published)}>
-                    <ActionButton label={review.is_published ? 'Hide' : 'Publish'} />
-                  </form>
-
-                  <form action={remove.bind(null, review.id)} className="ml-auto">
-                    <DeleteButton confirm="Delete this review? Hiding it keeps the record instead." />
-                  </form>
-                </div>
-              </Card>
-            </li>
-          ))}
-        </ul>
+                    <form action={remove.bind(null, review.id)} className="ml-auto">
+                      <DeleteButton confirm="Delete this review? Hiding it keeps the record instead." />
+                    </form>
+                  </div>
+                </Card>
+              </BulkRow>
+            ))}
+          </ul>
+        </BulkSelect>
       )}
     </>
   )

@@ -12,6 +12,9 @@ import {
   UpdateCategorySchema,
   UpdatePlaceSchema,
   BulkUpdatePlacesSchema,
+  BulkUpdateReviewsSchema,
+  BulkUpdateSuggestionsSchema,
+  InboxIdsSchema,
   SUGGESTION_STATUSES,
   UpdateReviewSchema,
   UpdateSuggestionSchema,
@@ -142,6 +145,28 @@ writes.get('/admin/brands', async (c) => {
   })
 })
 
+/**
+ * An inbox row with the place it is about: name, branch and photos - enough
+ * for the dashboard to name it and show its picture. A left join: a
+ * suggestion for a missing place has none, and a deleted place leaves null.
+ */
+const INBOX_COLUMNS = '*, place:places ( id, slug, name, branch, images:place_images ( storage_path, sort_order ) )'
+
+/**
+ * The ids of a bulk delete, from `?ids=1,2,3`. A query string rather than a
+ * body: a body on DELETE is allowed but not reliably passed on by proxies.
+ */
+function idsFromQuery(raw: string | undefined): number[] {
+  const parsed = InboxIdsSchema.safeParse(
+    (raw ?? '')
+      .split(',')
+      .filter(Boolean)
+      .map((part) => (/^\d+$/.test(part) ? Number(part) : NaN)),
+  )
+  if (!parsed.success) throw badRequest(`ids: ${parsed.error.issues[0]?.message ?? 'invalid'}`)
+  return parsed.data
+}
+
 writes.get('/admin/suggestions', async (c) => {
   // The dashboard asks for one status at a time, which is also how it opens on
   // the unread ones. Ordering by the status column instead would sort it
@@ -152,7 +177,7 @@ writes.get('/admin/suggestions', async (c) => {
     throw badRequest(`status must be one of: ${SUGGESTION_STATUSES.join(', ')}`)
   }
 
-  let query = db(c.env).from('suggestions').select('*')
+  let query = db(c.env).from('suggestions').select(INBOX_COLUMNS)
   if (status) query = query.eq('status', status)
 
   // Newest first, capped. No paging: a queue long enough to need a second page
@@ -162,6 +187,25 @@ writes.get('/admin/suggestions', async (c) => {
   if (error) throw fromPostgres(error, 'list suggestions')
   noStore(c)
   return c.json({ data: data ?? [] })
+})
+
+// PATCH /v1/suggestions - one status for several. Nothing public reads
+// suggestions, so there is nothing to purge.
+writes.patch('/suggestions', async (c) => {
+  const { ids, status } = await parseBody(c, BulkUpdateSuggestionsSchema)
+  const { data, error } = await db(c.env).from('suggestions').update({ status }).in('id', ids).select('id')
+  if (error) throw fromPostgres(error, 'update suggestions')
+  noStore(c)
+  return c.json({ data: { updated: (data ?? []).map((row) => Number(row.id)) } })
+})
+
+// DELETE /v1/suggestions?ids=1,2,3
+writes.delete('/suggestions', async (c) => {
+  const ids = idsFromQuery(c.req.query('ids'))
+  const { data, error } = await db(c.env).from('suggestions').delete().in('id', ids).select('id')
+  if (error) throw fromPostgres(error, 'delete suggestions')
+  noStore(c)
+  return c.json({ data: { deleted: (data ?? []).map((row) => Number(row.id)) } })
 })
 
 writes.patch('/suggestions/:id', async (c) => {
@@ -235,7 +279,7 @@ writes.get('/admin/reviews', async (c) => {
     throw badRequest('published must be true or false')
   }
 
-  let query = db(c.env).from('reviews').select('*')
+  let query = db(c.env).from('reviews').select(INBOX_COLUMNS)
   if (published !== undefined) query = query.eq('is_published', published === 'true')
 
   // Newest first, capped. A queue long enough to need a second page needs an
@@ -245,6 +289,30 @@ writes.get('/admin/reviews', async (c) => {
   if (error) throw fromPostgres(error, 'list reviews')
   noStore(c)
   return c.json({ data: data ?? [] })
+})
+
+// PATCH /v1/reviews - publish or hide several. Each one moves its place's
+// rating (the trigger runs per row), so the places are stale: one purge for
+// the batch, the same reach as a bulk place change.
+writes.patch('/reviews', async (c) => {
+  const { ids, is_published } = await parseBody(c, BulkUpdateReviewsSchema)
+  const { data, error } = await db(c.env).from('reviews').update({ is_published }).in('id', ids).select('id')
+  if (error) throw fromPostgres(error, 'update reviews')
+  const updated = (data ?? []).map((row) => Number(row.id))
+  if (updated.length > 0) await purgePlaces(c.env)
+  noStore(c)
+  return c.json({ data: { updated } })
+})
+
+// DELETE /v1/reviews?ids=1,2,3 - clearing out spam, mostly.
+writes.delete('/reviews', async (c) => {
+  const ids = idsFromQuery(c.req.query('ids'))
+  const { data, error } = await db(c.env).from('reviews').delete().in('id', ids).select('id')
+  if (error) throw fromPostgres(error, 'delete reviews')
+  const deleted = (data ?? []).map((row) => Number(row.id))
+  if (deleted.length > 0) await purgePlaces(c.env)
+  noStore(c)
+  return c.json({ data: { deleted } })
 })
 
 writes.patch('/reviews/:id', async (c) => {

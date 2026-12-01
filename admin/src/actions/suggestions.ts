@@ -4,7 +4,18 @@ import { revalidatePath } from 'next/cache'
 import type { SuggestionStatus } from '@place-map/shared'
 import * as api from '@/lib/api'
 import { requireSession } from '@/lib/auth'
-import { errorMessage, flash } from '@/lib/flash'
+import { errorMessage, fail, flash } from '@/lib/flash'
+import { idsOf, plural } from '@/lib/bulk'
+import type { ActionState } from './auth'
+
+/** The toast for a status change, in the inbox's own words (its tab names). */
+const MARKED: Record<SuggestionStatus, (what: string) => string> = {
+  done: (what) => `Marked ${what} as acted on`,
+  ignored: (what) => `Ignored ${what}`,
+  new: (what) => `Marked ${what} as unread`,
+}
+
+const isStatus = (value: unknown): value is SuggestionStatus => value === 'done' || value === 'ignored' || value === 'new'
 
 /**
  * Dealing with what visitors sent in.
@@ -22,7 +33,7 @@ export async function mark(id: number, status: SuggestionStatus): Promise<void> 
     await flash('error', errorMessage(error, 'Could not update the suggestion'))
     return
   }
-  await flash('success', `Marked as ${status}`)
+  await flash('success', MARKED[status]('the suggestion'))
   revalidatePath('/suggestions')
   // The unread count sits in the dashboard nav, on every page.
   revalidatePath('/', 'layout')
@@ -42,4 +53,36 @@ export async function remove(id: number): Promise<void> {
   await flash('success', 'Suggestion deleted')
   revalidatePath('/suggestions')
   revalidatePath('/', 'layout')
+}
+
+/**
+ * The bulk bar on the suggestions inbox: one status for every suggestion
+ * ticked, or delete them, in one request.
+ */
+export async function bulkSuggestions(_state: ActionState, form: FormData): Promise<ActionState> {
+  await requireSession()
+
+  const ids = idsOf(form)
+  if (ids.length === 0) return fail('Tick at least one suggestion first')
+
+  const op = form.get('op')
+  let message: string
+  try {
+    if (isStatus(op)) {
+      const { updated } = await api.markSuggestions(ids, op)
+      message = MARKED[op](plural(updated.length, 'suggestion'))
+    } else if (op === 'delete') {
+      const { deleted } = await api.deleteSuggestions(ids)
+      message = `Deleted ${plural(deleted.length, 'suggestion')}`
+    } else {
+      return fail('Unknown change')
+    }
+  } catch (error) {
+    return fail(errorMessage(error, 'Could not change those suggestions'))
+  }
+
+  revalidatePath('/suggestions')
+  revalidatePath('/', 'layout')
+  await flash('success', message)
+  return { done: Date.now() }
 }

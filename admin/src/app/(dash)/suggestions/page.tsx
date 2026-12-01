@@ -1,8 +1,9 @@
 import Link from 'next/link'
 import { SUGGESTION_STATUSES, type SuggestionStatus } from '@place-map/shared'
-import { mark, remove } from '@/actions/suggestions'
-import { listAllPlaces, listSuggestions } from '@/lib/api'
-import { LOCALES } from '@/lib/form'
+import { bulkSuggestions, mark, remove } from '@/actions/suggestions'
+import { listSuggestions } from '@/lib/api'
+import { BarButton, BarDivider, BulkRow, BulkSelect, BulkTick } from '@/components/bulk-select'
+import { InboxPlaceLine } from '@/components/inbox-place'
 import { Badge, Card, Empty, PageHeader } from '@/components/ui'
 import { DeleteButton } from '@/components/form-parts'
 import { ActionButton } from './action-button'
@@ -43,17 +44,9 @@ export default async function SuggestionsPage({
   const { status } = await searchParams
   const tab: Tab = isTab(status) ? status : 'new'
 
-  // Places only to turn a place_id into a name. A correction that says "the
-  // hours are wrong" is unreadable without knowing which place it is about.
-  const [suggestions, places] = await Promise.all([
-    listSuggestions(tab === 'all' ? undefined : tab),
-    listAllPlaces(),
-  ])
-
-  const primary = LOCALES[0] ?? 'en'
-  const nameOf = new Map(
-    places.map((place) => [place.id, place.name[primary] ?? Object.values(place.name)[0] ?? place.slug]),
-  )
+  // A correction that says "the hours are wrong" is unreadable without knowing
+  // which place it is about, so each row arrives with its place (the list joins it).
+  const suggestions = await listSuggestions(tab === 'all' ? undefined : tab)
 
   return (
     <>
@@ -87,75 +80,85 @@ export default async function SuggestionsPage({
           </Empty>
         </Card>
       ) : (
-        <ul className="space-y-3">
-          {suggestions.map((suggestion) => {
-            const place = suggestion.place_id ? nameOf.get(suggestion.place_id) : undefined
+        <BulkSelect
+          ids={suggestions.map((suggestion) => suggestion.id)}
+          action={bulkSuggestions}
+          noun="suggestion"
+          controls={
+            <>
+              {tab !== 'done' && <BarButton op="done">Acted on</BarButton>}
+              {tab !== 'ignored' && <BarButton op="ignored">Ignore</BarButton>}
+              {tab !== 'new' && <BarButton op="new">Unread</BarButton>}
+              <BarDivider />
+              <BarButton op="delete" danger confirm="Delete the ticked suggestions? Ignoring them keeps the record instead.">
+                Delete
+              </BarButton>
+            </>
+          }
+        >
+          <ul className="space-y-3">
+            {suggestions.map((suggestion) => {
+              return (
+                <BulkRow key={suggestion.id} id={suggestion.id}>
+                  <Card>
+                    <div className="mb-2 flex flex-wrap items-center gap-2">
+                      <BulkTick id={suggestion.id} label={`suggestion ${suggestion.id}`} />
+                      <Badge>{KIND_LABEL[suggestion.kind]}</Badge>
+                      {suggestion.status !== 'new' && <Badge>{TAB_LABEL[suggestion.status]}</Badge>}
+                      {suggestion.lang && <Badge>{suggestion.lang}</Badge>}
+                      <span className="ml-auto text-xs text-[var(--color-muted)]">
+                        {WHEN.format(new Date(suggestion.created_at))}
+                      </span>
+                    </div>
 
-            return (
-              <li key={suggestion.id}>
-                <Card>
-                  <div className="mb-2 flex flex-wrap items-center gap-2">
-                    <Badge>{KIND_LABEL[suggestion.kind]}</Badge>
-                    {suggestion.status !== 'new' && <Badge>{TAB_LABEL[suggestion.status]}</Badge>}
-                    {suggestion.lang && <Badge>{suggestion.lang}</Badge>}
-                    <span className="ml-auto text-xs text-[var(--color-muted)]">
-                      {WHEN.format(new Date(suggestion.created_at))}
-                    </span>
-                  </div>
+                    {suggestion.name && <h2 className="text-lg font-bold">{suggestion.name}</h2>}
 
-                  {suggestion.name && <h2 className="text-lg font-bold">{suggestion.name}</h2>}
+                    {suggestion.kind === 'correction' && (
+                      <InboxPlaceLine place={suggestion.place} placeId={suggestion.place_id} />
+                    )}
 
-                  {suggestion.kind === 'correction' && (
-                    <p className="text-sm text-[var(--color-muted)]">
-                      {suggestion.place_id === null ? (
-                        // The column is set null when a place is deleted, so
-                        // the complaint outlives what it was about.
-                        'About a place that has since been deleted.'
-                      ) : (
-                        <>
-                          About{' '}
-                          <Link
-                            href={`/places/${suggestion.place_id}`}
-                            className="font-bold text-[var(--color-accent)] hover:underline"
-                          >
-                            {place ?? `place ${suggestion.place_id}`}
-                          </Link>
-                        </>
+                    {/* Whitespace kept: people type addresses across lines. */}
+                    <p className="mt-2 whitespace-pre-wrap text-sm">{suggestion.note}</p>
+
+                    {suggestion.contact && (
+                      <p className="mt-2 text-sm text-[var(--color-muted)]">
+                        Reply to <span className="font-semibold text-[var(--color-ink)]">{suggestion.contact}</span>
+                      </p>
+                    )}
+
+                    <div className="mt-4 flex flex-wrap items-center gap-2">
+                      {/* The missing place, started for you: its name typed in
+                          already. "Another branch of" is in the note above. */}
+                      {suggestion.kind === 'new_place' && suggestion.name && (
+                        <Link
+                          href={`/places/new?name=${encodeURIComponent(suggestion.name)}`}
+                          className="btn btn-primary h-10 px-4 text-sm"
+                        >
+                          Add this place
+                        </Link>
                       )}
-                    </p>
-                  )}
+                      {(['done', 'ignored', 'new'] as SuggestionStatus[])
+                        .filter((next) => next !== suggestion.status)
+                        .map((next) => (
+                          <form key={next} action={mark.bind(null, suggestion.id, next)}>
+                            <ActionButton
+                              label={
+                                next === 'done' ? 'Acted on' : next === 'ignored' ? 'Ignore' : 'Reopen'
+                              }
+                            />
+                          </form>
+                        ))}
 
-                  {/* Whitespace kept: people type addresses across lines. */}
-                  <p className="mt-2 whitespace-pre-wrap text-sm">{suggestion.note}</p>
-
-                  {suggestion.contact && (
-                    <p className="mt-2 text-sm text-[var(--color-muted)]">
-                      Reply to <span className="font-semibold text-[var(--color-ink)]">{suggestion.contact}</span>
-                    </p>
-                  )}
-
-                  <div className="mt-4 flex flex-wrap items-center gap-2">
-                    {(['done', 'ignored', 'new'] as SuggestionStatus[])
-                      .filter((next) => next !== suggestion.status)
-                      .map((next) => (
-                        <form key={next} action={mark.bind(null, suggestion.id, next)}>
-                          <ActionButton
-                            label={
-                              next === 'done' ? 'Acted on' : next === 'ignored' ? 'Ignore' : 'Reopen'
-                            }
-                          />
-                        </form>
-                      ))}
-
-                    <form action={remove.bind(null, suggestion.id)} className="ml-auto">
-                      <DeleteButton confirm="Delete this suggestion? Ignoring it keeps the record instead." />
-                    </form>
-                  </div>
-                </Card>
-              </li>
-            )
-          })}
-        </ul>
+                      <form action={remove.bind(null, suggestion.id)} className="ml-auto">
+                        <DeleteButton confirm="Delete this suggestion? Ignoring it keeps the record instead." />
+                      </form>
+                    </div>
+                  </Card>
+                </BulkRow>
+              )
+            })}
+          </ul>
+        </BulkSelect>
       )}
     </>
   )

@@ -53,14 +53,16 @@ export default async function PlacePage({
   searchParams,
 }: {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ from?: string }>
+  searchParams: Promise<{ from?: string; name?: string }>
 }) {
   const { id } = await params
   const [categories, amenities, brands] = await Promise.all([listCategories(), listAmenities(), listBrands()])
 
   if (id === 'new') {
-    // "Add another branch" lands here with ?from=<id>.
-    const from = Number((await searchParams).from)
+    // "Add another branch" lands here with ?from=<id>; "Add this place" in the
+    // suggestions inbox with ?name=<what the visitor typed>.
+    const query = await searchParams
+    const from = Number(query.from)
     const source = Number.isInteger(from) && from > 0 ? await findPlace(from) : null
 
     return (
@@ -70,6 +72,8 @@ export default async function PlacePage({
         amenities={amenities}
         brands={brands}
         template={source ? asTemplate(source) : undefined}
+        // Trimmed and bounded like the suggestion it came from.
+        suggestedName={query.name?.trim().slice(0, 120) || undefined}
       />
     )
   }

@@ -2,18 +2,18 @@
 
 import { createContext, useActionState, useContext, useEffect, useState, type ReactNode } from 'react'
 import { useFormStatus } from 'react-dom'
-import { bulkUpdatePlaces } from '@/actions/places'
-import { Select, type SelectOption } from './select'
+import type { ActionState } from '@/actions/auth'
 import { Button } from './ui'
 
 /**
- * Ticking places on the list and changing them together: hide or show them,
- * move them to another category, link them to a brand.
+ * Ticking rows on a list and changing them together - places, reviews,
+ * suggestions.
  *
- * The page stays a server component. Each card's <li> becomes a BulkItem with
- * a tick box over its photo, and the bar appears at the bottom of the screen
- * once anything is ticked. What is ticked lives here, in the browser, and
- * goes to the server only when a button in the bar is pressed.
+ * The page stays a server component. It wraps its list in BulkSelect, gives
+ * each row a tick box (BulkItem over a card's photo, or BulkTick inline), and
+ * hands over the action and the bar's buttons. What is ticked lives here, in
+ * the browser, and goes to the server only when a button in the bar is
+ * pressed: as `ids`, with the button's `op`.
  */
 
 interface Selection {
@@ -25,18 +25,22 @@ const SelectionContext = createContext<Selection | null>(null)
 
 export function BulkSelect({
   ids,
-  categories,
-  brands,
+  action,
+  noun,
+  controls,
   children,
 }: {
-  /** Every place on this page, for "Select all". */
+  /** Every row on this page, for "Select all". */
   ids: number[]
-  categories: SelectOption[]
-  brands: SelectOption[]
+  action: (state: ActionState, form: FormData) => Promise<ActionState>
+  /** What a row is, for the bar's own words: "place", "review". */
+  noun: string
+  /** The bar's buttons: BarButtons, and any pickers they read. */
+  controls: ReactNode
   children: ReactNode
 }) {
   const [selected, setSelected] = useState<Set<number>>(new Set())
-  const [state, action] = useActionState(bulkUpdatePlaces, {})
+  const [state, formAction] = useActionState(action, {})
 
   const toggle = (id: number) =>
     setSelected((current) => {
@@ -51,7 +55,7 @@ export function BulkSelect({
     if (state.done) setSelected(new Set())
   }, [state.done])
 
-  // A different page of the list (paging, a search) is a different set of places.
+  // Another page of the list (paging, a tab, a search) is a different set of rows.
   const idsKey = ids.join(',')
   useEffect(() => {
     const onPage = new Set(idsKey.split(',').map(Number))
@@ -78,12 +82,12 @@ export function BulkSelect({
 
       {selected.size > 0 && (
         <>
-          {/* Room under the last row, so the bar never covers a card for good. */}
+          {/* Room under the last row, so the bar never covers one for good. */}
           <div aria-hidden className="h-28" />
 
           <form
-            action={action}
-            aria-label="Change the ticked places"
+            action={formAction}
+            aria-label={`Change the ticked ${noun}s`}
             className="fixed inset-x-3 bottom-3 z-40 mx-auto max-w-5xl rounded-[var(--brand-radius-lg,20px)] border border-[var(--color-line)] bg-[var(--color-surface)] p-3 shadow-[0_12px_40px_-12px_rgb(0_0_0/0.35)]"
           >
             {[...selected].map((id) => (
@@ -102,28 +106,8 @@ export function BulkSelect({
                 {allTicked ? 'Select none' : `Select all ${ids.length}`}
               </button>
 
-              <span className="mx-1 hidden h-6 w-px bg-[var(--color-line)] sm:block" />
-
-              <BarButton op="hide">Hide</BarButton>
-              <BarButton op="show">Show</BarButton>
-
-              <span className="mx-1 hidden h-6 w-px bg-[var(--color-line)] sm:block" />
-
-              <div className="flex items-center gap-2">
-                <Select name="category_id" aria-label="Category to move them to" placeholder="Category…" options={categories} className="w-40" />
-                <BarButton op="category">Move</BarButton>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <Select
-                  name="brand_id"
-                  aria-label="Brand to link them to"
-                  placeholder="Brand…"
-                  options={[{ value: 'none', label: 'No brand' }, ...brands]}
-                  className="w-40"
-                />
-                <BarButton op="brand">Set</BarButton>
-              </div>
+              <BarDivider />
+              {controls}
 
               <button
                 type="button"
@@ -144,8 +128,27 @@ export function BulkSelect({
   )
 }
 
-/** A change button: which change it is travels as `op`, and it spins while that runs. */
-function BarButton({ op, children }: { op: string; children: string }) {
+/** A thin upright line between groups of buttons in the bar. */
+export function BarDivider() {
+  return <span aria-hidden className="mx-1 hidden h-6 w-px bg-[var(--color-line)] sm:block" />
+}
+
+/**
+ * A change button in the bar: which change it is travels as `op`, and it
+ * spins while that runs. `confirm` asks first - for the ones that cannot be
+ * taken back.
+ */
+export function BarButton({
+  op,
+  confirm,
+  danger = false,
+  children,
+}: {
+  op: string
+  confirm?: string
+  danger?: boolean
+  children: string
+}) {
   const { pending, data } = useFormStatus()
   const mine = pending && data?.get('op') === op
   return (
@@ -153,46 +156,71 @@ function BarButton({ op, children }: { op: string; children: string }) {
       type="submit"
       name="op"
       value={op}
-      variant="ghost"
+      variant={danger ? 'danger' : 'ghost'}
       loading={mine}
       disabled={pending}
       className="h-10 px-3.5 text-sm"
+      onClick={(event) => {
+        if (confirm && !window.confirm(confirm)) event.preventDefault()
+      }}
     >
       {children}
     </Button>
   )
 }
 
+/** Whether this row is ticked, for a row that draws its own highlight. */
+function useTicked(id: number) {
+  const selection = useContext(SelectionContext)
+  return { selection, ticked: selection?.selected.has(id) ?? false }
+}
+
+/** The box itself. `className` places it. */
+export function BulkTick({ id, label, className = '' }: { id: number; label: string; className?: string }) {
+  const { selection, ticked } = useTicked(id)
+  if (!selection) return null
+  return (
+    <label
+      className={`flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md bg-[var(--color-surface)] shadow-sm ring-1 ring-[var(--color-line)] ${className}`}
+    >
+      <input
+        type="checkbox"
+        checked={ticked}
+        onChange={() => selection.toggle(id)}
+        aria-label={`Select ${label}`}
+        className="size-4 cursor-pointer accent-[var(--color-accent)]"
+      />
+    </label>
+  )
+}
+
 /**
- * One card on the list, with its tick box. The box sits over the card's photo
- * corner, beside the link rather than inside it, so ticking never opens the
- * place. Shown on hover or focus while nothing is ticked, and on every card
- * once something is - and always on a touch screen, which has no hover.
+ * A card on a grid (components/record-card.tsx), with its box over the
+ * photo's corner - beside the link rather than inside it, so ticking never
+ * opens the record. Shown on hover or focus while nothing is ticked, and on
+ * every card once something is - and always on a touch screen, which has no
+ * hover to reveal it.
  */
 export function BulkItem({ id, label, children }: { id: number; label: string; children: ReactNode }) {
-  const selection = useContext(SelectionContext)
-  const ticked = selection?.selected.has(id) ?? false
-
+  const { ticked } = useTicked(id)
   return (
     <li className={`group/item relative rounded-lg ${ticked ? 'ring-2 ring-[var(--color-accent)]' : ''}`}>
       {children}
-      {selection && (
-        <label
-          className={`absolute left-2 top-2 flex size-7 cursor-pointer items-center justify-center rounded-md bg-[var(--color-surface)] shadow-sm ring-1 ring-[var(--color-line)] transition ${
-            ticked
-              ? 'opacity-100'
-              : 'opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/item:opacity-100 [@media(hover:hover)]:group-focus-within/item:opacity-100 [@media(hover:hover)]:group-data-[selecting]/bulk:opacity-100'
-          }`}
-        >
-          <input
-            type="checkbox"
-            checked={ticked}
-            onChange={() => selection.toggle(id)}
-            aria-label={`Select ${label}`}
-            className="size-4 cursor-pointer accent-[var(--color-accent)]"
-          />
-        </label>
-      )}
+      <BulkTick
+        id={id}
+        label={label}
+        className={`absolute left-2 top-2 transition ${
+          ticked
+            ? ''
+            : '[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/item:opacity-100 [@media(hover:hover)]:group-focus-within/item:opacity-100 [@media(hover:hover)]:group-data-[selecting]/bulk:opacity-100'
+        }`}
+      />
     </li>
   )
+}
+
+/** A row of a stacked list (the inboxes): ringed when ticked; its BulkTick goes inside. */
+export function BulkRow({ id, children }: { id: number; children: ReactNode }) {
+  const { ticked } = useTicked(id)
+  return <li className={`rounded-[var(--brand-radius-lg,20px)] ${ticked ? 'ring-2 ring-[var(--color-accent)]' : ''}`}>{children}</li>
 }

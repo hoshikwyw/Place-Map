@@ -3,7 +3,9 @@
 import { revalidatePath } from 'next/cache'
 import * as api from '@/lib/api'
 import { requireSession } from '@/lib/auth'
-import { errorMessage, flash } from '@/lib/flash'
+import { errorMessage, fail, flash } from '@/lib/flash'
+import { idsOf, plural } from '@/lib/bulk'
+import type { ActionState } from './auth'
 
 /**
  * Deciding what visitors get to see.
@@ -49,4 +51,38 @@ export async function remove(id: number): Promise<void> {
   revalidatePath('/reviews')
   revalidatePath('/places')
   revalidatePath('/', 'layout')
+}
+
+/**
+ * The bulk bar on the reviews inbox: publish, hide or delete every review
+ * ticked, in one request. Mostly for a run of spam, or a morning's queue that
+ * is all fine.
+ */
+export async function bulkReviews(_state: ActionState, form: FormData): Promise<ActionState> {
+  await requireSession()
+
+  const ids = idsOf(form)
+  if (ids.length === 0) return fail('Tick at least one review first')
+
+  const op = form.get('op')
+  let message: string
+  try {
+    if (op === 'publish' || op === 'hide') {
+      const { updated } = await api.setReviewsPublished(ids, op === 'publish')
+      message = `${op === 'publish' ? 'Published' : 'Hid'} ${plural(updated.length, 'review')}`
+    } else if (op === 'delete') {
+      const { deleted } = await api.deleteReviews(ids)
+      message = `Deleted ${plural(deleted.length, 'review')}`
+    } else {
+      return fail('Unknown change')
+    }
+  } catch (error) {
+    return fail(errorMessage(error, 'Could not change those reviews'))
+  }
+
+  revalidatePath('/reviews')
+  revalidatePath('/places')
+  revalidatePath('/', 'layout')
+  await flash('success', message)
+  return { done: Date.now() }
 }

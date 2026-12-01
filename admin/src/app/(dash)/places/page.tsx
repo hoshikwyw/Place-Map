@@ -2,7 +2,8 @@ import Link from 'next/link'
 import { listBrands, listCategories, listPlaces } from '@/lib/api'
 import { imageUrl } from '@/lib/image-url'
 import { LOCALES } from '@/lib/form'
-import { BulkItem, BulkSelect } from '@/components/bulk-select'
+import { bulkUpdatePlaces } from '@/actions/places'
+import { BarButton, BarDivider, BulkItem, BulkSelect } from '@/components/bulk-select'
 import { Rating } from '@/components/rating'
 import { CardGrid, RecordCard } from '@/components/record-card'
 import { Select } from '@/components/select'
@@ -125,8 +126,41 @@ export default async function PlacesPage({
       ) : (
         <BulkSelect
           ids={places.data.map((place) => place.id)}
-          categories={categories.map((category) => ({ value: String(category.id), label: label(category) }))}
-          brands={brands.map((brand) => ({ value: String(brand.id), label: brand.name[primary] ?? Object.values(brand.name)[0] ?? brand.slug }))}
+          action={bulkUpdatePlaces}
+          noun="place"
+          controls={
+            <>
+              <BarButton op="hide">Hide</BarButton>
+              <BarButton op="show">Show</BarButton>
+              <BarDivider />
+              <span className="flex items-center gap-2">
+                <Select
+                  name="category_id"
+                  aria-label="Category to move them to"
+                  placeholder="Category…"
+                  options={categories.map((category) => ({ value: String(category.id), label: label(category) }))}
+                  className="w-40"
+                />
+                <BarButton op="category">Move</BarButton>
+              </span>
+              <span className="flex items-center gap-2">
+                <Select
+                  name="brand_id"
+                  aria-label="Brand to link them to"
+                  placeholder="Brand…"
+                  options={[
+                    { value: 'none', label: 'No brand' },
+                    ...brands.map((brand) => ({
+                      value: String(brand.id),
+                      label: brand.name[primary] ?? Object.values(brand.name)[0] ?? brand.slug,
+                    })),
+                  ]}
+                  className="w-40"
+                />
+                <BarButton op="brand">Set</BarButton>
+              </span>
+            </>
+          }
         >
           <CardGrid>
             {places.data.map((place) => {

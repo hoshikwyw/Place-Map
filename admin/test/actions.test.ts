@@ -351,3 +351,66 @@ describe('the bulk bar on the places list', () => {
     expect(sent).toHaveLength(0)
   })
 })
+
+describe('the bulk bars on the inboxes', () => {
+  let sent: { method: string; url: string; body?: unknown }[] = []
+
+  beforeEach(async () => {
+    const { signIn } = await import('@/actions/auth')
+    const login = new FormData()
+    login.set('password', 'correct-horse-battery-staple')
+    await signIn({}, login).catch(() => {})
+    jar.delete('place-map-flash')
+
+    sent = []
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      sent.push({ method, url, body: init?.body ? JSON.parse(String(init.body)) : undefined })
+      if (method === 'PATCH') return Response.json({ data: { updated: [4, 7] } })
+      if (method === 'DELETE') return Response.json({ data: { deleted: [4, 7] } })
+      return Response.json({ data: {} })
+    })
+  })
+
+  const formWith = (op: string, ids = ['4', '7']) => {
+    const form = new FormData()
+    for (const id of ids) form.append('ids', id)
+    form.set('op', op)
+    return form
+  }
+  const toast = () => JSON.parse(jar.get('place-map-flash') ?? 'null')
+
+  it('publishes every ticked review in one request', async () => {
+    const { bulkReviews } = await import('@/actions/reviews')
+    expect((await bulkReviews({}, formWith('publish'))).done).toBeTypeOf('number')
+    expect(sent).toEqual([{ method: 'PATCH', url: 'https://api.test/v1/reviews', body: { ids: [4, 7], is_published: true } }])
+    expect(toast()).toMatchObject({ type: 'success', title: 'Published 2 reviews' })
+  })
+
+  it('deletes ticked reviews by id in the query', async () => {
+    const { bulkReviews } = await import('@/actions/reviews')
+    await bulkReviews({}, formWith('delete'))
+    expect(sent[0]).toMatchObject({ method: 'DELETE', url: 'https://api.test/v1/reviews?ids=4,7' })
+    expect(toast()).toMatchObject({ title: 'Deleted 2 reviews' })
+  })
+
+  it('marks suggestions in the inbox own words', async () => {
+    const { bulkSuggestions } = await import('@/actions/suggestions')
+    await bulkSuggestions({}, formWith('done'))
+    expect(sent[0]).toMatchObject({ method: 'PATCH', url: 'https://api.test/v1/suggestions', body: { ids: [4, 7], status: 'done' } })
+    expect(toast()).toMatchObject({ title: 'Marked 2 suggestions as acted on' })
+
+    await bulkSuggestions({}, formWith('ignored'))
+    expect(toast()).toMatchObject({ title: 'Ignored 2 suggestions' })
+  })
+
+  it('refuses nothing ticked, or a change it does not know, before calling the API', async () => {
+    const { bulkReviews } = await import('@/actions/reviews')
+    const { bulkSuggestions } = await import('@/actions/suggestions')
+    expect((await bulkReviews({}, formWith('publish', []))).error).toBeTruthy()
+    expect((await bulkReviews({}, formWith('approve'))).error).toBeTruthy()
+    expect((await bulkSuggestions({}, formWith('archived'))).error).toBeTruthy()
+    expect(sent).toHaveLength(0)
+  })
+})

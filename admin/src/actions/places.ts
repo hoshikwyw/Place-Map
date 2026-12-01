@@ -18,6 +18,7 @@ import {
 import { validate } from '@/lib/validate'
 import type { ActionState } from './auth'
 import { errorMessage, fail, flash } from '@/lib/flash'
+import { idsOf, plural } from '@/lib/bulk'
 
 function fields(form: FormData) {
   return {
@@ -125,7 +126,7 @@ export async function deletePlace(id: number): Promise<void> {
   redirect('/places')
 }
 
-const plural = (count: number) => `${count} ${count === 1 ? 'place' : 'places'}`
+const places = (count: number) => plural(count, 'place')
 
 /**
  * The bulk bar on the places list: one change to every place ticked. Which
@@ -135,7 +136,7 @@ const plural = (count: number) => `${count} ${count === 1 ? 'place' : 'places'}`
 export async function bulkUpdatePlaces(_state: ActionState, form: FormData): Promise<ActionState> {
   await requireSession()
 
-  const ids = [...new Set(form.getAll('ids').map(Number))].filter((id) => Number.isSafeInteger(id) && id > 0)
+  const ids = idsOf(form)
   if (ids.length === 0) return fail('Tick at least one place first')
 
   const op = form.get('op')
@@ -144,24 +145,24 @@ export async function bulkUpdatePlaces(_state: ActionState, form: FormData): Pro
 
   if (op === 'hide' || op === 'show') {
     changes = { is_active: op === 'show' }
-    done = (count) => `${op === 'show' ? 'Showed' : 'Hid'} ${plural(count)}`
+    done = (count) => `${op === 'show' ? 'Showed' : 'Hid'} ${places(count)}`
   } else if (op === 'category') {
     const categoryId = number(form, 'category_id')
     if (!categoryId) return fail('Pick the category to move them to')
     const category = (await api.listCategories().catch(() => [])).find((row) => row.id === categoryId)
     changes = { category_id: categoryId }
-    done = (count) => `Moved ${plural(count)} to ${category ? nameOf(category.name, category.slug) : 'the category'}`
+    done = (count) => `Moved ${places(count)} to ${category ? nameOf(category.name, category.slug) : 'the category'}`
   } else if (op === 'brand') {
     const raw = text(form, 'brand_id')
     if (!raw) return fail('Pick a brand, or "No brand"')
     if (raw === 'none') {
       changes = { brand_id: null }
-      done = (count) => `Took ${plural(count)} out of their brand`
+      done = (count) => `Took ${places(count)} out of their brand`
     } else {
       const brandId = Number(raw)
       const brand = (await api.listBrands().catch(() => [])).find((row) => row.id === brandId)
       changes = { brand_id: brandId }
-      done = (count) => `Linked ${plural(count)} to ${brand ? nameOf(brand.name, brand.slug) : 'the brand'}`
+      done = (count) => `Linked ${places(count)} to ${brand ? nameOf(brand.name, brand.slug) : 'the brand'}`
     }
   } else {
     return fail('Unknown change')
@@ -183,7 +184,7 @@ export async function bulkUpdatePlaces(_state: ActionState, form: FormData): Pro
     op === 'brand' && changes.brand_id
       ? 'Give each its branch name on its own page.'
       : result.missing.length > 0
-        ? `${plural(result.missing.length)} had already been deleted.`
+        ? `${places(result.missing.length)} had already been deleted.`
         : undefined,
   )
   return { done: Date.now() }

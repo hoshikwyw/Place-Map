@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { InboxPlace } from './inbox'
 
 /**
  * What a visitor says about a place.
@@ -73,6 +74,8 @@ export interface ReviewRow {
   author: string | null
   is_published: boolean
   created_at: string
+  /** The place it is about - on the admin list only. */
+  place?: InboxPlace | null
 }
 
 /**

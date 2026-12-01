@@ -306,6 +306,23 @@ export const deleteSuggestion = (id: number) =>
 //
 // Nothing a visitor writes is visible until one of these publishes it.
 
+/** Several suggestions at once - the bulk bar on the suggestions inbox. */
+export const markSuggestions = (ids: number[], status: SuggestionStatus) =>
+  request<{ updated: number[] }>('/v1/suggestions', { method: 'PATCH', body: JSON.stringify({ ids, status }) })
+
+export const deleteSuggestions = (ids: number[]) =>
+  request<{ deleted: number[] }>(`/v1/suggestions?ids=${ids.join(',')}`, { method: 'DELETE' })
+
+/** Several reviews at once - the bulk bar on the reviews inbox. */
+export const setReviewsPublished = (ids: number[], isPublished: boolean) =>
+  request<{ updated: number[] }>('/v1/reviews', {
+    method: 'PATCH',
+    body: JSON.stringify({ ids, is_published: isPublished }),
+  })
+
+export const deleteReviews = (ids: number[]) =>
+  request<{ deleted: number[] }>(`/v1/reviews?ids=${ids.join(',')}`, { method: 'DELETE' })
+
 export const listReviews = (published?: boolean) =>
   request<ReviewRow[]>(
     `/v1/admin/reviews${published === undefined ? '' : `?published=${published}`}`,

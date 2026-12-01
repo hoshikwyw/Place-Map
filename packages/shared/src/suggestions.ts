@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { InboxPlace } from './inbox'
 
 /**
  * What a visitor can tell the directory: a place that is missing, or something
@@ -61,4 +62,6 @@ export interface SuggestionRow {
   status: SuggestionStatus
   lang: string | null
   created_at: string
+  /** The place a correction is about - on the admin list only; null once that place is deleted. */
+  place?: InboxPlace | null
 }

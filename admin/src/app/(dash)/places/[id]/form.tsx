@@ -19,6 +19,7 @@ export function PlaceForm({
   brands,
   place,
   template,
+  suggestedName,
   media,
 }: {
   locales: string[]
@@ -34,6 +35,12 @@ export function PlaceForm({
    * details of an existing one. Ignored when editing.
    */
   template?: PlaceRow
+  /**
+   * A new place's name as a visitor suggested it ("Add this place" in the
+   * suggestions inbox), put in the first language's box. Ignored when editing
+   * or copying a branch.
+   */
+  suggestedName?: string
   /**
    * The photos, passed in by the page so they render above the delete card:
    * the destructive action comes last on the page, after everything that is
@@ -78,7 +85,7 @@ export function PlaceForm({
               name="name"
               label="Name"
               locales={locales}
-              values={values?.name}
+              values={values?.name ?? (suggestedName ? { [primary]: suggestedName } : undefined)}
               required
             />
 
