@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { Image } from 'expo-image'
-import { Stack, useLocalSearchParams } from 'expo-router'
+import { Link, Stack, useLocalSearchParams } from 'expo-router'
 import { Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
-import { LINK_LABELS, type Place } from '@place-map/shared'
+import { LINK_LABELS, branchTitle, type Place } from '@place-map/shared'
 import { fetchAmenities, fetchPlace } from '../../src/api'
 import { Amenities } from '../../src/components/amenities'
 import { HoursTable } from '../../src/components/hours-table'
 import { OpenNow } from '../../src/components/open-now'
+import { PlaceRow } from '../../src/components/place-row'
 import { Price } from '../../src/components/price'
 import { Rating } from '../../src/components/rating'
 import { ErrorState, Loading, StaleNotice } from '../../src/components/states'
@@ -87,7 +88,9 @@ export default function PlaceScreen() {
     staleTime: 60 * 60_000,
   })
 
-  const title = query.data?.name ?? name ?? ''
+  // The bar shows the full "Shwe Ba · Junction City"; the big title below
+  // splits it over two lines.
+  const title = query.data ? branchTitle(query.data) : (name ?? '')
 
   if (query.isPending) {
     return (
@@ -155,6 +158,20 @@ export default function PlaceScreen() {
           <Text weight="display" style={styles.name}>
             {place.name}
           </Text>
+          {place.branch && (
+            <Text weight="display" tone="muted" style={styles.branch}>
+              {place.branch}
+            </Text>
+          )}
+          {place.brand && place.brand.branch_count > 1 && (
+            <Link href={{ pathname: '/brand/[slug]', params: { slug: place.brand.slug, name: place.brand.name } }} asChild>
+              <Pressable accessibilityRole="link" hitSlop={8}>
+                <Text weight="semibold" tone="accent" style={styles.brandLine}>
+                  {text.oneOf(place.brand.name, place.brand.branch_count)} ›
+                </Text>
+              </Pressable>
+            </Link>
+          )}
           <View style={styles.metaRow}>
             <OpenNow hours={place.opening_hours} />
             <Rating rating={place.rating} count={place.rating_count} size={15} />
@@ -189,6 +206,28 @@ export default function PlaceScreen() {
         {/* Renders nothing at all - heading included - when the place has no
             amenities, or when the catalog could not be fetched. */}
         <Amenities amenities={place.amenities} catalog={catalog.data ?? []} label={text.amenities} />
+
+        {/* The same business at its other locations. An older cached place
+            has no `branches` at all, hence the ?. */}
+        {(place.branches?.length ?? 0) > 0 && (
+          <View style={styles.branches}>
+            <Text weight="display" style={styles.sectionTitle}>
+              {text.otherBranches}
+            </Text>
+            {place.branches.map((branch) => (
+              <PlaceRow key={branch.id} place={branch} />
+            ))}
+            {place.brand && (
+              <Link href={{ pathname: '/brand/[slug]', params: { slug: place.brand.slug, name: place.brand.name } }} asChild>
+                <Pressable accessibilityRole="link" hitSlop={8} style={styles.seeAll}>
+                  <Text weight="semibold" tone="accent">
+                    {text.seeAllBranches(place.brand.name)} ›
+                  </Text>
+                </Pressable>
+              </Link>
+            )}
+          </View>
+        )}
 
         {hasDetails && (
           <View style={[styles.detailsCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
@@ -228,6 +267,11 @@ const styles = StyleSheet.create({
   categoryChip: { alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 5, borderRadius: radius.pill },
   categoryText: { fontSize: 13 },
   name: { fontSize: 32, lineHeight: 38 },
+  branch: { fontSize: 20, lineHeight: 26, marginTop: -4 },
+  brandLine: { fontSize: 14 },
+  branches: { paddingTop: 20 },
+  sectionTitle: { fontSize: 20, paddingHorizontal: 16 },
+  seeAll: { paddingHorizontal: 16, paddingTop: 12 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   action: { paddingHorizontal: 18, paddingVertical: 11, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
   actionText: { fontSize: 15 },

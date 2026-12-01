@@ -555,6 +555,23 @@ Search engines see each branch as a `LocalBusiness` whose `parentOrganization`
 is the brand page, and the brand page as an `Organization` listing every
 branch as a `subOrganization`.
 
+**The app** shows the same: "Shwe Ba · Junction City" and "+2 more branches" in
+every list, the branch name and "One of 3 … locations" on a place, its other
+branches under the amenities, and a brand screen (`app/brand/[slug].tsx`) with
+every branch.
+
+**Places entered before brands.** The dashboard's Brands screen lists places
+that look like branches of one business - the same name, or one name followed
+by more words, in any language (`admin/src/lib/branch-groups.ts`). Nothing
+changes until **Make a brand**: that creates the brand from the shared name,
+links every place in the group, and turns "Shwe Ba Sanchaung" into "Shwe Ba"
+with the branch name "Sanchaung". Myanmar names written without spaces only
+group when they are identical, since there is no word boundary to match on.
+
+**Suggestions.** The suggest form asks, optionally, whether a new place is
+another branch of one already listed; the answer arrives as the first line of
+the note ("Another branch of: Shwe Ba"), so the editor can link it on sight.
+
 ### Keepalive
 
 `wrangler.toml` registers a cron trigger at 06:00 UTC daily that runs one cheap

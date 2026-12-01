@@ -36,6 +36,26 @@ export function DeleteButton({ label = 'Delete', confirm }: { label?: string; co
 }
 
 /**
+ * A submit that asks first - for a change that touches several rows at once,
+ * where a stray click is a lot to undo by hand. Not red: it is not a delete.
+ */
+export function ConfirmButton({ children, confirm }: { children: string; confirm: string }) {
+  const { pending } = useFormStatus()
+  return (
+    <Button
+      type="submit"
+      variant="ghost"
+      disabled={pending}
+      onClick={(event) => {
+        if (!window.confirm(confirm)) event.preventDefault()
+      }}
+    >
+      {pending ? 'Working…' : children}
+    </Button>
+  )
+}
+
+/**
  * One input per locale, submitted as `name.en`, `name.my`. Leaving a locale
  * blank omits it rather than storing an empty string - the API then falls back
  * to another language instead of rendering a blank name.

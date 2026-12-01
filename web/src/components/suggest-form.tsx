@@ -5,6 +5,14 @@ import { SUGGESTION_NOTE_MAX } from '@place-map/shared'
 import { t, type Locale } from '@/lib/i18n'
 import { ErrorText, SuccessMark } from './feedback'
 
+/** The longest "another branch of" answer: a place's name, not a message. */
+const BRANCH_OF_MAX = 80
+/**
+ * What the note box gives up so that answer, plus its label, still fits the
+ * API's note limit once it is put in front of the note.
+ */
+const NOTE_ROOM = 100
+
 /**
  * The form a visitor fills in, posted straight to the API from the browser.
  *
@@ -43,6 +51,7 @@ export function SuggestForm({
     const form = new FormData(event.currentTarget)
     const note = String(form.get('note') ?? '').trim()
     const name = String(form.get('name') ?? '').trim()
+    const branchOf = String(form.get('branch_of') ?? '').trim()
 
     // Checked here as well as by the API: a message under the server's own
     // floor would come back as a 400 the visitor cannot read.
@@ -66,7 +75,12 @@ export function SuggestForm({
           kind: correction ? 'correction' : 'new_place',
           place_id: place?.id,
           name: correction ? undefined : name,
-          note,
+          // "Another branch of" travels at the top of the note: the editor
+          // reads it first, and a suggestion needs no column of its own for
+          // it. The note box leaves room for this line - see NOTE_ROOM.
+          note: branchOf && !correction ? `${text.suggest.branchOfLine(branchOf)}
+
+${note}` : note,
           contact: String(form.get('contact') ?? '').trim() || undefined,
           lang: locale,
           // Empty unless something filled the whole form in.
@@ -128,13 +142,28 @@ export function SuggestForm({
         </Field>
       )}
 
+      {/* A new branch of somewhere already listed is the commonest kind of
+          new place for a chain - saying so lets the editor link it to its
+          brand straight away instead of typing the shared details again. */}
+      {!correction && (
+        <Field label={text.suggest.branchOf} optional={text.suggest.optional} hint={text.suggest.branchOfHint}>
+          <input
+            name="branch_of"
+            type="text"
+            maxLength={BRANCH_OF_MAX}
+            placeholder={text.suggest.branchOfPlaceholder}
+            className={inputClass}
+          />
+        </Field>
+      )}
+
       <Field label={text.suggest.note}>
         <textarea
           name="note"
           required
           rows={5}
           minLength={5}
-          maxLength={SUGGESTION_NOTE_MAX}
+          maxLength={correction ? SUGGESTION_NOTE_MAX : SUGGESTION_NOTE_MAX - NOTE_ROOM}
           placeholder={
             correction ? text.suggest.noteReportPlaceholder : text.suggest.notePlaceholder
           }

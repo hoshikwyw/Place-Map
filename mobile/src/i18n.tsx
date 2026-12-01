@@ -56,6 +56,13 @@ const en = {
   tryAgain: 'Try again',
   staleNotice: 'Showing saved data - could not refresh.',
   days: { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' },
+  // Branches: the same business at more than one location. The same words as
+  // the website.
+  otherBranches: 'Other branches',
+  oneOf: (brand: string, n: number) => `One of ${n} ${brand} locations`,
+  moreBranches: (n: number) => `+${n} more ${n === 1 ? 'branch' : 'branches'}`,
+  locations: (n: number) => (n === 1 ? '1 location' : `${n} locations`),
+  seeAllBranches: (brand: string) => `See every ${brand} location`,
 }
 
 type Dictionary = typeof en
@@ -107,6 +114,11 @@ const my: Dictionary = {
     sat: 'စနေ',
     sun: 'တနင်္ဂနွေ',
   },
+  otherBranches: 'အခြား ဆိုင်ခွဲများ',
+  oneOf: (brand: string, n: number) => `${brand} ဆိုင်ခွဲ ${n} ခုအနက် တစ်ခု`,
+  moreBranches: (n: number) => `နောက်ထပ် ဆိုင်ခွဲ ${n} ခု`,
+  locations: (n: number) => `ဆိုင်ခွဲ ${n} ခု`,
+  seeAllBranches: (brand: string) => `${brand} ဆိုင်ခွဲ အားလုံးကို ကြည့်ရန်`,
 }
 
 const DICTIONARIES: Record<Locale, Dictionary> = { en, my }

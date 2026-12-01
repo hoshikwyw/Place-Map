@@ -106,9 +106,10 @@ function Navigator() {
           options={{ title: text.appName, headerTitle: '', headerRight: () => <LanguageToggle /> }}
         />
         <Stack.Screen name="search" options={{ title: text.search }} />
-        {/* Titles for these two are set by the screens, from their data. */}
+        {/* Titles for these three are set by the screens, from their data. */}
         <Stack.Screen name="category/[slug]" options={{ title: '' }} />
         <Stack.Screen name="place/[slug]" options={{ title: '' }} />
+        <Stack.Screen name="brand/[slug]" options={{ title: '' }} />
       </Stack>
     </>
   )

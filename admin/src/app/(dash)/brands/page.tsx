@@ -1,5 +1,8 @@
 import Link from 'next/link'
-import { listBrands } from '@/lib/api'
+import { makeBrandFromGroup } from '@/actions/brands'
+import { listAllPlaces, listBrands } from '@/lib/api'
+import { findBranchGroups } from '@/lib/branch-groups'
+import { ConfirmButton } from '@/components/form-parts'
 import { imageUrl } from '@/lib/image-url'
 import { LOCALES } from '@/lib/form'
 import { CardGrid, RecordCard } from '@/components/record-card'
@@ -12,8 +15,10 @@ export const dynamic = 'force-dynamic'
  * shares; each branch is an ordinary place that points at it.
  */
 export default async function BrandsPage() {
-  const brands = await listBrands()
+  const [brands, places] = await Promise.all([listBrands(), listAllPlaces()])
   const primary = LOCALES[0] ?? 'en'
+  const groups = findBranchGroups(places)
+  const label = (name: Record<string, string>) => name[primary] ?? Object.values(name)[0] ?? ''
 
   return (
     <>
@@ -25,6 +30,38 @@ export default async function BrandsPage() {
           </Link>
         }
       />
+
+      {/* Places entered before brands existed, one per branch. A suggestion:
+          nothing changes until somebody presses the button. */}
+      {groups.length > 0 && (
+        <Card className="mb-6">
+          <h2 className="mb-1 text-base font-bold">Places that look like branches of one business</h2>
+          <p className="mb-4 text-sm text-[var(--color-muted)]">
+            Same name, or one name followed by more words. Making a brand links them, and a name like
+            &ldquo;Shwe Ba Sanchaung&rdquo; becomes &ldquo;Shwe Ba&rdquo; with the branch name
+            &ldquo;Sanchaung&rdquo;. You can edit everything afterwards.
+          </p>
+          <ul className="divide-y divide-[var(--color-line)]">
+            {groups.map((group) => (
+              <li key={group.places.map((place) => place.id).join('-')} className="flex flex-wrap items-center gap-3 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">{label(group.name)}</p>
+                  <p className="truncate text-xs text-[var(--color-muted)]">
+                    {group.places.map((place) => `${label(place.name)}${place.address ? ` (${place.address})` : ''}`).join(' · ')}
+                  </p>
+                </div>
+                <form action={makeBrandFromGroup.bind(null, group.places.map((place) => place.id))}>
+                  <ConfirmButton
+                    confirm={`Make "${label(group.name)}" a brand and link these ${group.places.length} places to it?`}
+                  >
+                    Make a brand
+                  </ConfirmButton>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       {brands.length === 0 ? (
         <Card>

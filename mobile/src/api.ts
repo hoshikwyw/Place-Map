@@ -1,4 +1,4 @@
-import type { Amenity, Category, ListResponse, Place, PlaceSummary } from '@place-map/shared'
+import type { Amenity, Brand, Category, ListResponse, Place, PlaceSummary } from '@place-map/shared'
 import { API_URL, PAGE_SIZE } from './config'
 import type { Locale } from './i18n'
 
@@ -83,4 +83,10 @@ export function searchPlaces(locale: Locale, query: string, page: number) {
 /** For useInfiniteQuery: the next page number, or undefined when there is none. */
 export function nextPage(last: ListResponse<unknown>): number | undefined {
   return last.meta.has_more ? last.meta.page + 1 : undefined
+}
+
+/** A brand and every live branch of it - the brand screen. */
+export async function fetchBrand(locale: Locale, slug: string): Promise<Brand> {
+  const body = await get<{ data: Brand }>(`/v1/brands/${encodeURIComponent(slug)}`, locale)
+  return body.data
 }

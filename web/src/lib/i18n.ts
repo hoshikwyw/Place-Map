@@ -216,6 +216,11 @@ const en = {
     thanks: 'Thank you',
     thanksBody: 'Somebody reads every one of these. If you left a contact we may ask you a question.',
     sendAnother: 'Send another',
+    branchOf: 'Is it another branch of a place already listed?',
+    branchOfHint: 'Type that place’s name - we will link the two.',
+    branchOfPlaceholder: 'e.g. Shwe Ba',
+    /** How the answer reads at the top of the note the editor gets. */
+    branchOfLine: (name: string) => `Another branch of: ${name}`,
     tooShort: 'Please write a little more.',
     needName: 'What is the place called?',
     tooMany: 'That is a lot of suggestions in one go. Please try again in an hour.',
@@ -430,6 +435,12 @@ const my: Dictionary = {
     thanksBody:
       'ပို့လိုက်သည့် အကြံပြုချက်တိုင်းကို လူတစ်ယောက် ဖတ်ပါသည်။ ဆက်သွယ်ရန် ထည့်ထားပါက မေးခွန်း မေးနိုင်ပါသည်။',
     sendAnother: 'ထပ်ပို့ရန်',
+    branchOf: 'စာရင်းတွင် ရှိပြီးသား နေရာ၏ နောက်ထပ် ဆိုင်ခွဲ ဖြစ်ပါသလား။',
+    branchOfHint: 'ထိုနေရာ၏ အမည်ကို ရေးပါ - ကျွန်ုပ်တို့ ချိတ်ဆက်ပေးပါမည်။',
+    branchOfPlaceholder: 'ဥပမာ ရွှေဘ',
+    // The editor reads this, in the dashboard: kept in English so every note
+    // starts the same way whatever language the form was in.
+    branchOfLine: (name: string) => `Another branch of: ${name}`,
     tooShort: 'နောက်ထပ် အနည်းငယ် ရေးပေးပါ။',
     needName: 'နေရာအမည် ဘာလဲ။',
     tooMany: 'တစ်ချိန်တည်းတွင် အကြံပြုချက် အများလွန်းပါသည်။ တစ်နာရီအကြာ ထပ်ကြိုးစားပါ။',

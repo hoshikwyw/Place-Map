@@ -1,7 +1,8 @@
 import { Image } from 'expo-image'
 import { Link } from 'expo-router'
 import { Pressable, StyleSheet, View } from 'react-native'
-import type { PlaceSummary } from '@place-map/shared'
+import { branchTitle, type PlaceSummary } from '@place-map/shared'
+import { useI18n } from '../i18n'
 import { cardShadow, radius, useTheme } from '../theme'
 import { OpenNow } from './open-now'
 import { Price } from './price'
@@ -12,6 +13,7 @@ import { Text } from './text'
 /** A rounded card per place: photo first, matching the website's place cards. */
 export function PlaceRow({ place }: { place: PlaceSummary }) {
   const theme = useTheme()
+  const { text } = useI18n()
   const subtitle = place.address ?? place.category.name
 
   return (
@@ -43,8 +45,10 @@ export function PlaceRow({ place }: { place: PlaceSummary }) {
         </View>
 
         <View style={styles.body}>
+          {/* "Shwe Ba · Junction City": a branch's name alone reads as a
+              duplicate of its sisters' in the same list. */}
           <Text weight="bold" style={styles.name} numberOfLines={1}>
-            {place.name}
+            {branchTitle(place)}
           </Text>
           <Text tone="muted" style={styles.subtitle} numberOfLines={1}>
             {subtitle}
@@ -53,6 +57,12 @@ export function PlaceRow({ place }: { place: PlaceSummary }) {
             <OpenNow hours={place.opening_hours} compact />
             <Rating rating={place.rating} count={place.rating_count} size={13} />
             <Price price={place.price} size={13} compact />
+            {/* An older cached row has no brand at all, hence the ?. */}
+            {place.brand && place.brand.branch_count > 1 && (
+              <Text tone="muted" style={styles.more}>
+                {text.moreBranches(place.brand.branch_count - 1)}
+              </Text>
+            )}
           </View>
         </View>
       </Pressable>
@@ -84,4 +94,5 @@ const styles = StyleSheet.create({
   body: { flex: 1, justifyContent: 'center', gap: 4 },
   name: { fontSize: 17 },
   subtitle: { fontSize: 14 },
+  more: { fontSize: 13 },
 })
