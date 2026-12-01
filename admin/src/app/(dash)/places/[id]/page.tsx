@@ -21,10 +21,20 @@ async function findPlace(id: number): Promise<PlaceRow | null> {
  * shares - category, name, brand, hours, price, amenities, the contact links -
  * and none of what makes it a different place: its slug, address, pin, phone,
  * branch name and rating. Photos are not copied; they are of the other place.
+ *
+ * When the source is already a branch, its own description, website and links
+ * are left out too: those are what made that branch different from its brand
+ * ("the one with the garden upstairs"), and left empty the new branch shows
+ * the brand's. An independent place keeps them - it has no brand to fall
+ * back to yet.
  */
 function asTemplate(source: PlaceRow): PlaceRow {
+  const branch = source.brand_id != null
   return {
     ...source,
+    description: branch ? null : source.description,
+    website: branch ? null : source.website,
+    links: branch ? [] : source.links,
     id: 0,
     slug: '',
     branch: null,
