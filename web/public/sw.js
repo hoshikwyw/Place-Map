@@ -23,7 +23,7 @@
 // palette moves: /logo.svg and offline.html are precached and served
 // cache-first, so without a bump a returning visitor keeps the old mascot, or
 // an offline page in the old colours. The old caches are dropped on activate.
-const VERSION = 'v5'
+const VERSION = 'v6'
 const STATIC = `place-map-static-${VERSION}`
 const PAGES = `place-map-pages-${VERSION}`
 
@@ -32,6 +32,9 @@ const PAGES = `place-map-pages-${VERSION}`
 // itself with an error. See the comment in offline.html.
 const OFFLINE_URL = '/offline.html'
 
+/** Stored at install, and the only non-page files this worker answers for. */
+const PRECACHED = new Set([OFFLINE_URL, '/logo.svg'])
+
 /** Enough for a browse of a few dozen places without growing without end. */
 const MAX_PAGES = 40
 
@@ -39,7 +42,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(STATIC)
-      await cache.addAll([OFFLINE_URL, '/logo.svg'])
+      await cache.addAll([...PRECACHED])
       // The new worker takes over as soon as it is ready; waiting for every
       // tab to close means a fix can sit unused for days.
       await self.skipWaiting()
@@ -86,22 +89,37 @@ self.addEventListener('fetch', (event) => {
         const hit = await caches.match(request)
         if (hit) return hit
 
-        const response = await fetch(request)
-        if (response.ok) (await caches.open(STATIC)).put(request, response.clone())
-        return response
+        // A failed or cancelled fetch is the page's to handle, as it would be
+        // with no worker - not an uncaught rejection in this file.
+        try {
+          const response = await fetch(request)
+          if (response.ok) (await caches.open(STATIC)).put(request, response.clone())
+          return response
+        } catch {
+          return Response.error()
+        }
       })(),
     )
     return
   }
 
-  // Everything that is not a page: serve it from the precache if it is there,
-  // otherwise just fetch it. Without this the offline page rendered with a
-  // broken logo - the file was in the cache, but nothing looked for it.
+  // Everything else that is not a page: only the precached files are this
+  // worker's business. Without this the offline page rendered with a broken
+  // logo - the file was in the cache, but nothing looked for it.
+  //
+  // Anything else - above all Next's own page-data and prefetch requests
+  // (?_rsc=) - is left to the browser untouched. It used to go through
+  // `fetch(request)` here, and Next cancels those requests all the time (a
+  // prefetch cut short, a click before the last one finished): each cancel
+  // became "Uncaught (in promise) TypeError: Failed to fetch" from this file,
+  // for a request the worker had nothing to add to.
   if (request.mode !== 'navigate') {
+    if (!PRECACHED.has(new URL(request.url).pathname)) return
     event.respondWith(
       caches
         .match(request, { cacheName: STATIC })
-        .then((hit) => hit || fetch(request)),
+        .then((hit) => hit || fetch(request))
+        .catch(() => Response.error()),
     )
     return
   }
