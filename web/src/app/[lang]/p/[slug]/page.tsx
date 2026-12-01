@@ -64,7 +64,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
  * inside a script tag, and a place name containing "</script>" would otherwise
  * end it early.
  */
-function StructuredData({ place, url }: { place: Place; url: string }) {
+function StructuredData({ place, url, brandUrl }: { place: Place; url: string; brandUrl: string | null }) {
   const days: Record<string, string> = {
     mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday',
     fri: 'Friday', sat: 'Saturday', sun: 'Sunday',
@@ -77,7 +77,12 @@ function StructuredData({ place, url }: { place: Place; url: string }) {
     // A branch names the business it belongs to - schema.org's
     // parentOrganization, which replaced the older branchOf.
     parentOrganization: place.brand
-      ? { '@type': 'Organization', name: place.brand.name, logo: place.brand.logo ?? undefined }
+      ? {
+          '@type': 'Organization',
+          name: place.brand.name,
+          logo: place.brand.logo ?? undefined,
+          url: brandUrl ?? undefined,
+        }
       : undefined,
     url,
     description: place.description ?? undefined,
@@ -148,7 +153,11 @@ export default async function PlacePage({ params }: { params: Params }) {
 
   return (
     <article className="pb-4">
-      <StructuredData place={place} url={`${config.siteUrl}/${lang}/p/${place.slug}`} />
+      <StructuredData
+        place={place}
+        url={`${config.siteUrl}/${lang}/p/${place.slug}`}
+        brandUrl={place.brand ? `${config.siteUrl}/${lang}/b/${place.brand.slug}` : null}
+      />
 
       {/* Where this page sits, and the way back up: the site, then the
           category. Predictable - the same two steps on every place page. */}
@@ -186,9 +195,9 @@ export default async function PlacePage({ params }: { params: Params }) {
           )}
         </h1>
         {/* That this is one of several, and where the others are. */}
-        {place.brand && place.brand.branch_count > 1 && place.branches.length > 0 && (
-          <a
-            href="#branches"
+        {place.brand && place.brand.branch_count > 1 && (
+          <Link
+            href={`/${lang}/b/${place.brand.slug}`}
             className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-[var(--color-accent)] underline-offset-4 hover:underline"
           >
             {place.brand.logo && (
@@ -196,7 +205,7 @@ export default async function PlacePage({ params }: { params: Params }) {
               <img src={place.brand.logo} alt="" className="size-6 rounded-full object-cover" />
             )}
             {text.branches.oneOf(place.brand.name, place.brand.branch_count)}
-          </a>
+          </Link>
         )}
         {/* Where it is, right under what it is - the first thing anyone
             checks. The map and the directions are further down. */}
@@ -256,7 +265,12 @@ export default async function PlacePage({ params }: { params: Params }) {
             </section>
           )}
 
-          <OtherBranches branches={place.branches} locale={lang} timeZone={config.timeZone} />
+          <OtherBranches
+            branches={place.branches}
+            brand={place.brand}
+            locale={lang}
+            timeZone={config.timeZone}
+          />
 
           {/* Last in the column: somebody reads the place first, and decides
               whether to say something about it afterwards. */}

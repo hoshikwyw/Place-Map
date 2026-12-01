@@ -88,7 +88,7 @@ export function purgeCategories(env: Env): Promise<void> {
   // place carries its category's name and icon inside it. Without that last
   // prefix a rename shows up on the lists immediately and on the place page
   // minutes later, which reads as a bug to whoever renamed it.
-  return purge(env, ['v1:categories:', 'v1:category:', 'v1:places:', 'v1:place:'])
+  return purge(env, ['v1:categories:', 'v1:category:', 'v1:places:', 'v1:place:', 'v1:brand:'])
 }
 
 /**
@@ -110,7 +110,7 @@ export function purgePlace(env: Env, id: number, slug?: string, options: { branc
   // branches" list, and the count on every card), so editing one makes all of
   // them stale. Which places those are would take a query to find; the whole
   // place prefix is one purge, and a brand is rare enough for that to be fine.
-  if (options.branch) return purge(env, ['v1:place:', 'v1:category:', 'v1:places:'])
+  if (options.branch) return purge(env, ['v1:place:', 'v1:category:', 'v1:places:', 'v1:brand:'])
 
   const prefixes = [`v1:place:${id}:`, 'v1:category:', 'v1:places:']
   if (slug) prefixes.push(`v1:place:${slug}:`)
@@ -124,5 +124,5 @@ export function purgePlace(env: Env, id: number, slug?: string, options: { branc
  * category, minus the category list itself.
  */
 export function purgeBrands(env: Env): Promise<void> {
-  return purge(env, ['v1:category:', 'v1:places:', 'v1:place:'])
+  return purge(env, ['v1:category:', 'v1:places:', 'v1:place:', 'v1:brand:'])
 }

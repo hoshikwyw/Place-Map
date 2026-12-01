@@ -2,6 +2,7 @@ import 'server-only'
 import {
   LIMIT_MAX,
   type Amenity,
+  type Brand,
   type Category,
   type ListResponse,
   type Meta,
@@ -147,6 +148,12 @@ export async function getAllPlaces(locale: Locale): Promise<PlaceSummary[]> {
   }
 
   return all
+}
+
+/** A brand and every live branch of it - the brand page. 404s as NotFoundError. */
+export async function getBrand(locale: Locale, slug: string): Promise<Brand> {
+  const body = await get<{ data: Brand }>(`/v1/brands/${encodeURIComponent(slug)}`, locale)
+  return body.data
 }
 
 export async function getPlace(locale: Locale, slug: string): Promise<Place> {

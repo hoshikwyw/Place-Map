@@ -12,10 +12,29 @@ import type { AppBindings } from '../types.js'
 
 export const search = new Hono<AppBindings>()
 
+/**
+ * Ids of the live brands whose name, in any language, contains the term -
+ * case-insensitive, like the place match beside it.
+ */
+async function brandsNamed(supabase: ReturnType<typeof db>, term: string): Promise<number[]> {
+  const { data, error } = await supabase.from('brands').select('id, name').eq('is_active', true)
+  if (error) throw internal(error.message)
+
+  const needle = term.toLocaleLowerCase()
+  return (data ?? [])
+    .filter((brand) =>
+      Object.values((brand.name ?? {}) as Record<string, unknown>).some(
+        (value) => typeof value === 'string' && value.toLocaleLowerCase().includes(needle),
+      ),
+    )
+    .map((brand) => Number(brand.id))
+}
+
 // GET /v1/search?q=...&category=...&page=1&limit=20
 //
-// Matches `search_text` (migration 0002): every locale's name and description
-// plus the address, flattened into one column. So "ကော်ဖီ" finds the Myanmar name
+// Matches `search_text` (migrations 0002, 0012): every locale's name, branch
+// name and description plus the address, flattened into one column - and the
+// branches of any brand whose name matches. So "ကော်ဖီ" finds the Myanmar name
 // and "cafe" finds the English one without the client choosing a language.
 //
 // Not cached in KV - the key space is unbounded and mostly one-shot queries.
@@ -48,6 +67,20 @@ search.get('/', async (c) => {
     categoryId = found.id
   }
 
+  // A brand's name is in its own table, so search_text cannot hold it - and a
+  // branch may well be named after its street rather than its brand. The
+  // brands whose name matches are looked up here, and their branches join the
+  // results. Brands are a short list; matching it here is one cheap query.
+  const brandIds = await brandsNamed(supabase, term)
+
+  // Quoted in the or() filter so a full stop or a space in the term stays part
+  // of the value; escapeLike has already removed what PostgREST would read as
+  // syntax, and the quote itself goes too.
+  const quoted = term.replace(/"/g, '')
+  const matches = brandIds.length
+    ? `search_text.ilike."*${quoted}*",brand_id.in.(${brandIds.join(',')})`
+    : `search_text.ilike."*${quoted}*"`
+
   const { from, to } = paginate(page, limit, 0)
   const { data, error, count } = await fetchPage(
     (start, end) => {
@@ -56,7 +89,7 @@ search.get('/', async (c) => {
           .from('places')
           .select(PLACE_COLUMNS, { count: 'exact' })
           .eq('is_active', true)
-          .ilike('search_text', `%${term}%`),
+          .or(matches),
         filters,
       )
       if (categoryId !== undefined) query = query.eq('category_id', categoryId)

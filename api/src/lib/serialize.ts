@@ -2,6 +2,7 @@ import {
   PRICE_CURRENCY,
   PlaceLinkSchema,
   type Amenity,
+  type Brand,
   type BrandRef,
   type Category,
   type Place,
@@ -161,6 +162,20 @@ function base(env: Env, row: Row, lang: string, fallback: string, counts?: Branc
     // Postgres returns numeric as a string, to keep the exact decimal.
     rating: row.rating == null ? null : Number(row.rating),
     rating_count: Number(row.rating_count ?? 0),
+  }
+}
+
+/**
+ * A brand's own page. `branches` are already-serialized list rows, and the
+ * count is simply how many there are: this list is every live branch.
+ */
+export function toBrand(env: Env, row: Row, lang: string, fallback: string, branches: PlaceSummary[]): Brand {
+  return {
+    ...toBrandRef(env, row, lang, fallback, new Map([[Number(row.id), branches.length]])),
+    description: pickText(row.description, lang, fallback),
+    website: (row.website as string | null) ?? null,
+    links: toLinks(row.links),
+    branches,
   }
 }
 

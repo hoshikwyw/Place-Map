@@ -88,6 +88,12 @@ const en = {
     oneOf: (brand: string, n: number) => `One of ${n} ${brand} locations`,
     /** On a card, after the branch: "+2 more". */
     more: (n: number) => `+${n} more ${n === 1 ? 'branch' : 'branches'}`,
+    /** On a brand page, under the name. */
+    locations: (n: number) => (n === 1 ? '1 location' : `${n} locations`),
+    /** The brand page's list. */
+    all: 'All locations',
+    /** Under a branch's sister list, to the brand page. */
+    seeAll: (brand: string) => `See every ${brand} location`,
   },
 
   // Filters
@@ -296,6 +302,9 @@ const my: Dictionary = {
     others: 'အခြား ဆိုင်ခွဲများ',
     oneOf: (brand: string, n: number) => `${brand} ဆိုင်ခွဲ ${n} ခုအနက် တစ်ခု`,
     more: (n: number) => `နောက်ထပ် ဆိုင်ခွဲ ${n} ခု`,
+    locations: (n: number) => `ဆိုင်ခွဲ ${n} ခု`,
+    all: 'ဆိုင်ခွဲ အားလုံး',
+    seeAll: (brand: string) => `${brand} ဆိုင်ခွဲ အားလုံးကို ကြည့်ရန်`,
   },
 
   distance: distanceMy,

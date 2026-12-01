@@ -320,3 +320,17 @@ export const PlaceSchema = PlaceBaseSchema.extend({
 })
 
 export type Place = z.infer<typeof PlaceSchema>
+
+/**
+ * A brand's own page: what every branch shares, and every live branch as a
+ * list row. Unlike a place's `branches`, nothing is left out - this is the
+ * one place all of them are listed.
+ */
+export const BrandSchema = BrandRefSchema.extend({
+  description: z.string().nullable(),
+  website: z.string().nullable(),
+  links: z.array(PlaceLinkSchema),
+  branches: z.array(PlaceSummarySchema),
+})
+
+export type Brand = z.infer<typeof BrandSchema>

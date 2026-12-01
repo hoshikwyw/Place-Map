@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import type { PlaceSummary } from '@place-map/shared'
+import type { BrandRef, PlaceSummary } from '@place-map/shared'
 import { t, type Locale } from '@/lib/i18n'
 import { OpenNow } from './open-now'
 import { CategoryIcon } from './category-icon'
@@ -16,10 +16,13 @@ import { CategoryIcon } from './category-icon'
  */
 export function OtherBranches({
   branches,
+  brand,
   locale,
   timeZone,
 }: {
   branches: PlaceSummary[]
+  /** For the link to the brand's page, where every branch is listed and can be sorted by distance. */
+  brand: BrandRef | null
   locale: Locale
   timeZone: string
 }) {
@@ -27,7 +30,6 @@ export function OtherBranches({
   const text = t(locale)
 
   return (
-    // id: the line under the name ("One of 3 … locations") links here.
     <section id="branches" className="scroll-mt-24">
       <h2 className="section-title">{text.branches.others}</h2>
 
@@ -78,6 +80,16 @@ export function OtherBranches({
           </li>
         ))}
       </ul>
+
+      {/* Every branch, on a map, sortable by distance: the brand page. */}
+      {brand && (
+        <Link
+          href={`/${locale}/b/${brand.slug}`}
+          className="mt-3 inline-block text-sm font-semibold text-[var(--color-accent)] underline-offset-4 hover:underline"
+        >
+          {text.branches.seeAll(brand.name)} →
+        </Link>
+      )}
     </section>
   )
 }

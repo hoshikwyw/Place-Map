@@ -46,6 +46,7 @@ export const cacheKey = {
   categoryPlaces: (slug: string, lang: string, page: number, limit: number) =>
     `v1:category:${slug}:${lang}:${page}:${limit}`,
   place: (idOrSlug: string, lang: string) => `v1:place:${idOrSlug}:${lang}`,
+  brand: (slug: string, lang: string) => `v1:brand:${slug}:${lang}`,
   placeImages: (id: number) => `v1:place:${id}:images`,
   // Under v1:place:<id>: so approving a review purges it with the place.
   placeReviews: (id: number) => `v1:place:${id}:reviews`,

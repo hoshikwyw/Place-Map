@@ -67,6 +67,11 @@ const en = {
   distance: (meters: number) =>
     meters < 1000 ? `${meters} m` : `${(meters / 1000).toFixed(1)} km`,
   places: (count: number): string => (count === 1 ? 'place' : 'places'),
+
+  // Branches: the same business at other locations. The buttons below the
+  // card open them, so the line only has to say they are there.
+  otherBranches: (count: number) =>
+    count === 1 ? '🏪 1 other branch - below' : `🏪 ${count} other branches - below`,
 }
 
 type Strings = typeof en
@@ -119,6 +124,8 @@ const my: Partial<Strings> = {
   distance: (meters: number) =>
     meters < 1000 ? `${meters} မီတာ` : `${(meters / 1000).toFixed(1)} ကီလိုမီတာ`,
   places: () => 'နေရာ',
+
+  otherBranches: (count: number) => `🏪 အခြား ဆိုင်ခွဲ ${count} ခု - အောက်တွင်`,
 }
 
 const LOCALES: Record<string, Partial<Strings>> = { en, my }

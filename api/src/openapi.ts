@@ -19,6 +19,7 @@ import {
   PlaceImageSchema,
   PlaceSchema,
   PlaceSummarySchema,
+  BrandSchema,
   ReorderImagesSchema,
   UpdateAmenitySchema,
   UpdateBrandSchema,
@@ -426,7 +427,21 @@ const paths = {
     },
   },
 
+  // One path for the read and the writes, like places: OpenAPI treats
+  // /brands/{slug} and /brands/{id} as the same path and forbids declaring both.
   '/v1/brands/{id}': {
+    get: {
+      tags: ['Brands'],
+      operationId: 'getBrand',
+      summary: 'A brand, with every live branch',
+      description:
+        'For a brand page. `{id}` is the brand **slug** here (the writes below take the numeric id). Branches are list rows, every live one - the place and its category both active. A hidden brand is a 404; its branches stay listed as independent places.',
+      parameters: [
+        { name: 'id', in: 'path', required: true, description: 'The brand slug.', schema: { type: 'string' }, example: 'shwe-ba' },
+        p('Lang'),
+      ],
+      responses: { '200': json('The brand.', itemOf(ref('Brand'))), ...errors('404') },
+    },
     patch: {
       tags: ['Admin: brands'],
       operationId: 'updateBrand',
@@ -919,6 +934,7 @@ export function openApiSpec(env: Env): Json {
       { name: 'Health' },
       { name: 'Categories' },
       { name: 'Places' },
+      { name: 'Brands', description: 'Businesses with more than one location.' },
       { name: 'Search' },
       { name: 'Assistant', description: 'Keyword-based place finder for chat-style requests.' },
       { name: 'Admin: reads', description: 'Raw rows, including inactive ones.' },
@@ -949,6 +965,7 @@ export function openApiSpec(env: Env): Json {
         Amenity: schema(AmenitySchema, 'output'),
         Place: schema(PlaceSchema, 'output'),
         PlaceSummary: schema(PlaceSummarySchema, 'output'),
+        Brand: schema(BrandSchema, 'output'),
         PlaceImage: schema(PlaceImageSchema, 'output'),
         AssistantResult: schema(AssistantResultSchema, 'output'),
         Meta: schema(MetaSchema, 'output'),

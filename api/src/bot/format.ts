@@ -1,4 +1,5 @@
 import {
+  branchTitle,
   groupHours,
   priceParts,
   resolveAmenities,
@@ -110,7 +111,8 @@ function build(
   const t = strings(lang)
   const lines: string[] = []
 
-  lines.push(`<b>${escapeHtml(place.name)}</b>`)
+  // "Shwe Ba · Junction City": the brand's name alone is the same on every branch.
+  lines.push(`<b>${escapeHtml(branchTitle(place))}</b>`)
 
   const rating = formatRating(place, lang)
   const category = place.category.icon
@@ -131,6 +133,11 @@ function build(
   if (place.address) facts.push(`📍 ${escapeHtml(place.address)}`)
   if (place.phone) facts.push(`📞 ${escapeHtml(place.phone)}`)
   if (facts.length > 0) lines.push('', ...facts)
+
+  // The sister branches are buttons on this card (keyboards.ts); this says so.
+  // An older cached place has no `branches` at all, hence the default.
+  const sisters = place.branches?.length ?? 0
+  if (sisters > 0) lines.push('', t.otherBranches(sisters))
 
   const hours = formatHours(place.opening_hours, lang)
   if (hours) {

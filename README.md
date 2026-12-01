@@ -539,6 +539,22 @@ Hiding a brand takes its name and shared details off every branch at once; the
 branches stay listed as independent places. Deleting a brand is refused while
 any place still points at it.
 
+**Brand pages and search.** `GET /v1/brands/:slug` returns a brand and every
+live branch, and the website shows it at `/{lang}/b/{slug}`: logo, description,
+links, a map of every branch, and the branches as cards that sort by distance
+or narrow to the ones open now. A branch page's "One of 3 locations" and its
+"Other branches" list both lead there. A hidden brand's page is a 404.
+
+Search finds a branch by its branch name - `db/migrations/0012` adds `branch`
+to `search_text` - and by its brand's name, which the API matches itself, since
+a generated column cannot read another table. The Telegram bot titles a branch
+"Shwe Ba · Junction City", lists branches that way, and puts up to six sister
+branches as buttons on the place card; each keeps the card's own Back.
+
+Search engines see each branch as a `LocalBusiness` whose `parentOrganization`
+is the brand page, and the brand page as an `Organization` listing every
+branch as a `subOrganization`.
+
 ### Keepalive
 
 `wrangler.toml` registers a cron trigger at 06:00 UTC daily that runs one cheap
@@ -1286,6 +1302,7 @@ db/migrations/0008_amenity_icon_image.sql
 db/migrations/0009_suggestions.sql
 db/migrations/0010_reviews_live.sql
 db/migrations/0011_brands.sql
+db/migrations/0012_search_branches.sql
 db/seed.sql
 ```
 

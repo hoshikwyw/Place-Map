@@ -84,7 +84,10 @@ with expected (migration, file, kind, parent, object, why) as (values
   ('0011_brands', '0011_brands.sql', 'table',  '-',      'brands',           'Businesses with more than one location'),
   ('0011_brands', '0011_brands.sql', 'column', 'places', 'brand_id',         'Which brand a place is a branch of'),
   ('0011_brands', '0011_brands.sql', 'column', 'places', 'branch',           'A branch''s own name, e.g. Junction City'),
-  ('0011_brands', '0011_brands.sql', 'index',  '-',      'places_brand_idx', 'Finds a place''s sister branches')
+  ('0011_brands', '0011_brands.sql', 'index',  '-',      'places_brand_idx', 'Finds a place''s sister branches'),
+
+  -- 0012_search_branches
+  ('0012_search_branches', '0012_search_branches.sql', 'search', 'places', 'search_text', 'Branch names are found by search')
 ),
 
 found as (
@@ -124,6 +127,13 @@ found as (
       -- Not "does the column exist" but "does it default to false": 0004
       -- published reviews on arrival, and 0010 is the migration that stopped
       -- it, so the default is the thing worth checking.
+      -- Not "does the column exist" - 0002 made it - but "is the branch in
+      -- what it is built from", which is what 0012 changed.
+      when 'search' then exists (
+        select 1 from information_schema.columns
+        where table_schema = 'public' and table_name = e.parent and column_name = e.object
+          and generation_expression like '%branch%'
+      )
       when 'default' then exists (
         select 1 from information_schema.columns
         where table_schema = 'public' and table_name = e.parent and column_name = e.object

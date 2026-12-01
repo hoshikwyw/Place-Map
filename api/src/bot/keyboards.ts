@@ -1,4 +1,4 @@
-import { LINK_LABELS, type Category, type LinkType, type NearbyPlace, type PlaceLink, type PlaceSummary } from '@place-map/shared'
+import { LINK_LABELS, branchTitle, type Category, type LinkType, type NearbyPlace, type PlaceLink, type PlaceSummary } from '@place-map/shared'
 import { strings } from './strings.js'
 import type { InlineKeyboardButton, InlineKeyboardMarkup, ReplyKeyboardMarkup } from './telegram.js'
 
@@ -184,7 +184,7 @@ export function placesKeyboard(
 ): InlineKeyboardMarkup {
   const rows: InlineKeyboardButton[][] = places.map((place) => [
     {
-      text: place.name,
+      text: branchTitle(place),
       callback_data: encode({ type: 'place', id: place.id, categoryId, page }),
     },
   ])
@@ -220,8 +220,8 @@ export function nearbyKeyboard(
     {
       text:
         place.distance_m === null
-          ? place.name
-          : `${place.name} · ${t.distance(place.distance_m)}`,
+          ? branchTitle(place)
+          : `${branchTitle(place)} · ${t.distance(place.distance_m)}`,
       callback_data: encode({ type: 'nearPlace', id: place.id, categoryId, at, page }),
     },
   ])
@@ -292,11 +292,33 @@ function linkText(link: PlaceLink, lang: string): string {
   return `${icon} ${LINK_LABELS[link.type]}`
 }
 
+/** The most sister branches shown as buttons - three rows of two. */
+const BRANCH_BUTTONS = 6
+
+/**
+ * Opens another place while keeping where "Back" goes. A sister branch is
+ * reached from the card of the first one, but it belongs to the same list - so
+ * its Back returns to that list, not to the branch it was opened from, which
+ * would make two branches a loop.
+ */
+function openFrom(back: Action, id: number, categoryId: number): Action {
+  switch (back.type) {
+    case 'category':
+      return { type: 'place', id, categoryId: back.id, page: back.page }
+    case 'nearby':
+      return { type: 'nearPlace', id, categoryId: back.categoryId, at: back.at, page: back.page }
+    default:
+      return { type: 'place', id, categoryId, page: 1 }
+  }
+}
+
 export function placeKeyboard(
   place: {
     location: { lat: number; lng: number } | null
     website: string | null
     links?: PlaceLink[]
+    /** Sister branches. Absent on a place cached before brands existed. */
+    branches?: PlaceSummary[]
   },
   back: Action,
   lang: string,
@@ -329,6 +351,14 @@ export function placeKeyboard(
   // Two per row: Telegram shrinks the text of a crowded row until it truncates.
   for (let i = 0; i < links.length; i += 2) rows.push(links.slice(i, i + 2))
 
+  // The other branches, by their own names - "Sanchaung", not the brand's name
+  // again. Ids only in the callback, like every other button.
+  const sisters = (place.branches ?? []).slice(0, BRANCH_BUTTONS).map((branch) => ({
+    text: `🏪 ${branch.branch ?? branch.name}`,
+    callback_data: encode(openFrom(back, branch.id, branch.category.id)),
+  }))
+  for (let i = 0; i < sisters.length; i += 2) rows.push(sisters.slice(i, i + 2))
+
   rows.push([
     { text: t.back, callback_data: encode(back) },
     { text: t.home, callback_data: encode({ type: 'home' }) },
@@ -345,7 +375,7 @@ export function placeKeyboard(
 export function searchKeyboard(places: PlaceSummary[], lang: string): InlineKeyboardMarkup {
   const rows: InlineKeyboardButton[][] = places.map((place) => [
     {
-      text: place.name,
+      text: branchTitle(place),
       callback_data: encode({
         type: 'place',
         id: place.id,
