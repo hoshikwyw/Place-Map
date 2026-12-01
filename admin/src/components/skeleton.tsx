@@ -235,3 +235,30 @@ export function OverviewSkeleton() {
     </Loading>
   )
 }
+
+/** The activity log: filter chips, then entries - a dot, a sentence, a time. */
+export function ActivitySkeleton({ rows = 8 }: { rows?: number }) {
+  return (
+    <Loading>
+      <Header title="Activity" actions={0} />
+      <div className="mb-4 flex gap-2">
+        {Array.from({ length: 5 }, (_, index) => (
+          <Bone key={index} className="h-9 w-20 rounded-full" />
+        ))}
+      </div>
+      <Bone className="mb-2 h-4 w-16 rounded" />
+      <div className="surface divide-y divide-[var(--color-line)]">
+        {Array.from({ length: rows }, (_, index) => (
+          <div key={index} className="flex items-start gap-3 px-5 py-3.5">
+            <Bone className="size-7 shrink-0 rounded-full" />
+            <span className="min-w-0 flex-1 space-y-2 pt-1">
+              <Bone className={`h-3.5 rounded ${index % 3 === 0 ? 'w-2/3' : 'w-1/2'}`} />
+              {index % 2 === 0 && <Bone className="h-3 w-1/3 rounded" />}
+            </span>
+            <Bone className="mt-1 h-3 w-16 shrink-0 rounded" />
+          </div>
+        ))}
+      </div>
+    </Loading>
+  )
+}

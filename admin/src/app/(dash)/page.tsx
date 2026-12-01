@@ -3,9 +3,16 @@ import type { ReactNode } from 'react'
 import { getStats, type Stats } from '@/lib/api'
 import { LOCALES } from '@/lib/form'
 import { aLanguageName } from '@/lib/languages'
+import { loadActivity } from '@/lib/activity-lookup'
+import { ActivityList } from '@/components/activity-list'
 import { Card, PageHeader } from '@/components/ui'
 
 export const dynamic = 'force-dynamic'
+
+/** Entries on the overview; the rest are one click away on /activity. */
+const RECENT_SHOWN = 6
+/** Rows fetched for them: a bulk change is many rows but one entry. */
+const RECENT_ROWS = 60
 
 /**
  * The first screen after signing in: what is waiting, and what the directory
@@ -14,13 +21,12 @@ export const dynamic = 'force-dynamic'
  * opens a list of exactly two.
  */
 export default async function OverviewPage() {
-  let stats: Stats | null = null
-  try {
-    stats = await getStats()
-  } catch {
-    // An API older than this page has no /admin/stats. The rest of the
-    // dashboard still works, so say so rather than showing an error screen.
-  }
+  // Either may fail on its own - an API older than this page has neither -
+  // and the rest of the screen still shows. Fetched together, not in turn.
+  const [stats, log] = await Promise.all([
+    getStats().catch((): Stats | null => null),
+    loadActivity({ limit: RECENT_ROWS }),
+  ])
 
   return (
     <>
@@ -34,6 +40,25 @@ export default async function OverviewPage() {
       />
 
       {stats ? <Numbers stats={stats} /> : <Unavailable />}
+
+      {log && (
+        <div className="mt-8">
+          <Section title="Recent changes" hint="What was edited, published or deleted, and what it was before.">
+            {log.groups.length === 0 ? (
+              <Card>
+                <p className="text-sm text-[var(--color-muted)]">Nothing yet. Changes made from now on show up here.</p>
+              </Card>
+            ) : (
+              <>
+                <ActivityList groups={log.groups.slice(0, RECENT_SHOWN)} lookup={log.lookup} now={new Date()} />
+                <Link href="/activity" className="mt-3 inline-block text-sm font-semibold text-[var(--color-accent)] hover:underline">
+                  See all changes →
+                </Link>
+              </>
+            )}
+          </Section>
+        </div>
+      )}
     </>
   )
 }

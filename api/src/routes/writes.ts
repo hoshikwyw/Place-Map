@@ -19,7 +19,8 @@ import {
   UpdateReviewSchema,
   UpdateSuggestionSchema,
 } from '@place-map/shared'
-import type { SuggestionStatus } from '@place-map/shared'
+import { ACTIVITY_PAGE_MAX, ACTIVITY_TABLES } from '@place-map/shared'
+import type { ActivityPage, ActivityRow, ActivityTable, SuggestionStatus } from '@place-map/shared'
 import { db } from '../db.js'
 import { requireApiKey } from '../lib/auth.js'
 import { badRequest, fromPostgres, notFound } from '../lib/errors.js'
@@ -463,6 +464,68 @@ writes.get('/admin/stats', async (c) => {
       reviews_waiting: reviewsWaiting,
       suggestions_new: suggestionsNew,
     },
+  })
+})
+
+// GET /v1/admin/activity - what was changed, newest first.
+//
+//   ?place_id=4     one place's history: itself, its photos, reviews, suggestions
+//   ?table=brands   one kind of thing
+//   ?before=120     the page after one that ended at id 120 (its `next`)
+//
+// The rows are written by triggers (db/migrations/0013_activity.sql); this only
+// reads them, and adds each place as it is now so the dashboard can name and
+// link it without looking every one up.
+writes.get('/admin/activity', async (c) => {
+  const limit = Math.min(ACTIVITY_PAGE_MAX, Math.max(1, Number(c.req.query('limit') ?? 50) || 50))
+  const before = c.req.query('before')
+  const placeId = c.req.query('place_id')
+  const table = c.req.query('table')
+  if (table !== undefined && !ACTIVITY_TABLES.includes(table as ActivityTable)) {
+    throw badRequest(`table must be one of: ${ACTIVITY_TABLES.join(', ')}`)
+  }
+
+  const supabase = db(c.env)
+  // One more than a page, to know whether there is another.
+  let query = supabase.from('activity').select('*').order('id', { ascending: false }).limit(limit + 1)
+  if (before !== undefined) query = query.lt('id', parseId(before))
+  if (placeId !== undefined) query = query.eq('place_id', parseId(placeId))
+  if (table) query = query.eq('table_name', table)
+
+  const { data, error } = await query
+  if (error) throw fromPostgres(error, 'list activity')
+
+  const rows = (data ?? []) as Omit<ActivityRow, 'place'>[]
+  let entries = rows.slice(0, limit)
+  let next: number | null = null
+  if (rows.length > limit) {
+    // A page must not end halfway through one statement - "Hid 5 places" on
+    // this page and "Hid 2 places" on the next would both be wrong. The rows
+    // sharing the cut-off's `at` move to the next page together, unless that
+    // statement alone is more than a page.
+    const cut = rows[limit]!.at
+    const whole = entries.filter((row) => row.at !== cut)
+    if (whole.length > 0) entries = whole
+    next = entries[entries.length - 1]!.id
+  }
+
+  const placeIds = [...new Set(entries.map((row) => row.place_id).filter((id): id is number => id != null))]
+  const places = new Map<number, ActivityRow['place']>()
+  if (placeIds.length > 0) {
+    const { data: found, error: placesError } = await supabase
+      .from('places')
+      .select('id, slug, name, branch')
+      .in('id', placeIds)
+    if (placesError) throw fromPostgres(placesError, 'list activity places')
+    for (const place of found ?? []) places.set(Number(place.id), place as ActivityRow['place'])
+  }
+
+  noStore(c)
+  return c.json({
+    data: {
+      entries: entries.map((row) => ({ ...row, place: row.place_id != null ? (places.get(Number(row.place_id)) ?? null) : null })),
+      next,
+    } satisfies ActivityPage,
   })
 })
 

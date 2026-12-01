@@ -1,5 +1,7 @@
 import { toJSONSchema, type z } from 'zod'
 import {
+  ACTIVITY_PAGE_MAX,
+  ACTIVITY_TABLES,
   ASSISTANT_LIMIT_DEFAULT,
   ASSISTANT_LIMIT_MAX,
   AssistantResultSchema,
@@ -1000,6 +1002,53 @@ const paths = {
           }),
         ),
         ...errors('401'),
+      },
+    },
+  },
+
+  '/v1/admin/activity': {
+    get: {
+      tags: ['Admin: reads'],
+      operationId: 'adminActivity',
+      summary: 'What was changed, newest first',
+      description:
+        'One entry per changed row, recorded by the database itself: inserts, updates (only the columns that changed, before and after) and deletes (the whole row as it was) of places, brands, categories, amenities, photos, and the publishing, marking or deleting of reviews and suggestions. Entries of one write share `at`. A page never ends inside one write; pass its `next` as `before` for the page after.',
+      security: ADMIN,
+      parameters: [
+        { name: 'place_id', in: 'query', required: false, description: 'One place’s history: the place, its photos, reviews and suggestions.', schema: { type: 'integer' } },
+        { name: 'table', in: 'query', required: false, schema: { type: 'string', enum: [...ACTIVITY_TABLES] } },
+        { name: 'before', in: 'query', required: false, description: 'Only entries older than this id: the previous page’s `next`.', schema: { type: 'integer' } },
+        { name: 'limit', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: ACTIVITY_PAGE_MAX, default: 50 } },
+      ],
+      responses: {
+        '200': json(
+          'One page of the log.',
+          itemOf({
+            type: 'object',
+            properties: {
+              entries: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    id: { type: 'integer' },
+                    at: { type: 'string', format: 'date-time' },
+                    table_name: { type: 'string', enum: [...ACTIVITY_TABLES] },
+                    row_id: { type: 'integer' },
+                    op: { type: 'string', enum: ['insert', 'update', 'delete'] },
+                    place_id: { type: 'integer', nullable: true },
+                    name: { nullable: true, description: 'The row’s name when it happened.' },
+                    before: { type: 'object', nullable: true },
+                    after: { type: 'object', nullable: true },
+                    place: { type: 'object', nullable: true, description: 'The place as it is now; null once deleted.' },
+                  },
+                },
+              },
+              next: { type: 'integer', nullable: true, description: 'Pass as `before` for the next page; null at the end.' },
+            },
+          }),
+        ),
+        ...errors('400', '401'),
       },
     },
   },

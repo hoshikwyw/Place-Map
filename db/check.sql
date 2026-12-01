@@ -87,7 +87,18 @@ with expected (migration, file, kind, parent, object, why) as (values
   ('0011_brands', '0011_brands.sql', 'index',  '-',      'places_brand_idx', 'Finds a place''s sister branches'),
 
   -- 0012_search_branches
-  ('0012_search_branches', '0012_search_branches.sql', 'search', 'places', 'search_text', 'Branch names are found by search')
+  ('0012_search_branches', '0012_search_branches.sql', 'search', 'places', 'search_text', 'Branch names are found by search'),
+
+  -- 0013_activity
+  ('0013_activity', '0013_activity.sql', 'table',    '-',            'activity',              'The dashboard''s record of every change'),
+  ('0013_activity', '0013_activity.sql', 'function', '-',            'record_activity',       'Writes that record'),
+  ('0013_activity', '0013_activity.sql', 'trigger',  'places',       'places_activity',       'Records place edits'),
+  ('0013_activity', '0013_activity.sql', 'trigger',  'brands',       'brands_activity',       'Records brand edits'),
+  ('0013_activity', '0013_activity.sql', 'trigger',  'categories',   'categories_activity',   'Records category edits'),
+  ('0013_activity', '0013_activity.sql', 'trigger',  'amenities',    'amenities_activity',    'Records amenity edits'),
+  ('0013_activity', '0013_activity.sql', 'trigger',  'place_images', 'place_images_activity', 'Records photos added, removed and reordered'),
+  ('0013_activity', '0013_activity.sql', 'trigger',  'reviews',      'reviews_activity',      'Records reviews published, hidden and deleted'),
+  ('0013_activity', '0013_activity.sql', 'trigger',  'suggestions',  'suggestions_activity',  'Records suggestions marked and deleted')
 ),
 
 found as (

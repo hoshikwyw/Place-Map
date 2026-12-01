@@ -1,11 +1,18 @@
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getPlace, listAmenities, listBrands, listCategories, listImages, ApiError, type PlaceRow } from '@/lib/api'
 import { env } from '@/lib/env'
 import { LOCALES } from '@/lib/form'
+import { loadActivity } from '@/lib/activity-lookup'
+import { ActivityList } from '@/components/activity-list'
 import { PlaceForm } from './form'
 import { ImageManager } from './images'
 
 export const dynamic = 'force-dynamic'
+
+/** The latest entries under the editor; the rest are on /activity?place=. */
+const HISTORY_SHOWN = 8
+const HISTORY_ROWS = 40
 
 async function findPlace(id: number): Promise<PlaceRow | null> {
   try {
@@ -85,27 +92,49 @@ export default async function PlacePage({
   if (!place) notFound()
 
   // Images are only meaningful once the place exists, so this half of the
-  // screen appears on edit and not on create.
-  const images = await listImages(numericId)
+  // screen appears on edit and not on create. So is its history.
+  const [images, history] = await Promise.all([
+    listImages(numericId),
+    loadActivity({ placeId: numericId, limit: HISTORY_ROWS }),
+  ])
 
   return (
-    <PlaceForm
-      locales={LOCALES}
-      categories={categories}
-      amenities={amenities}
-      brands={brands}
-      place={place}
-      media={
-        // The CDN base is a server-only env value, so it is handed down as a
-        // prop rather than read inside the client component. Null until
-        // ImageKit is configured, which switches upload off.
-        <ImageManager
-          placeId={place.id}
-          placeSlug={place.slug}
-          images={images}
-          endpoint={env.imagekit?.endpoint ?? null}
-        />
-      }
-    />
+    <>
+      <PlaceForm
+        locales={LOCALES}
+        categories={categories}
+        amenities={amenities}
+        brands={brands}
+        place={place}
+        media={
+          // The CDN base is a server-only env value, so it is handed down as a
+          // prop rather than read inside the client component. Null until
+          // ImageKit is configured, which switches upload off.
+          <ImageManager
+            placeId={place.id}
+            placeSlug={place.slug}
+            images={images}
+            endpoint={env.imagekit?.endpoint ?? null}
+          />
+        }
+      />
+
+      {/* Unavailable (an API without the log) shows nothing rather than an
+          error: the editor above is what this screen is for. */}
+      {history && history.groups.length > 0 && (
+        <section className="mt-8">
+          <div className="mb-3 flex items-baseline justify-between gap-4">
+            <h2 className="text-base font-bold">History</h2>
+            <Link
+              href={`/activity?place=${place.id}`}
+              className="text-sm font-semibold text-[var(--color-accent)] hover:underline"
+            >
+              All of it →
+            </Link>
+          </div>
+          <ActivityList groups={history.groups.slice(0, HISTORY_SHOWN)} lookup={history.lookup} now={new Date()} />
+        </section>
+      )}
+    </>
   )
 }

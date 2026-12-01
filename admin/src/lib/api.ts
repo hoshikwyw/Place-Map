@@ -1,5 +1,7 @@
 import 'server-only'
 import type {
+  ActivityPage,
+  ActivityTable,
   Meta,
   PlaceLink,
   ReviewRow,
@@ -362,3 +364,17 @@ export const setReviewPublished = (id: number, isPublished: boolean) =>
 
 export const deleteReview = (id: number) =>
   request<ReviewRow>(`/v1/reviews/${id}`, { method: 'DELETE' })
+
+// ------------------------------------------------------------------- activity
+//
+// What was changed and what it was before - written by the database itself
+// (db/migrations/0013_activity.sql), only ever read here.
+
+export const listActivity = (options: { placeId?: number; table?: ActivityTable; before?: number; limit?: number } = {}) => {
+  const params = new URLSearchParams()
+  if (options.placeId) params.set('place_id', String(options.placeId))
+  if (options.table) params.set('table', options.table)
+  if (options.before) params.set('before', String(options.before))
+  params.set('limit', String(options.limit ?? 50))
+  return request<ActivityPage>(`/v1/admin/activity?${params}`)
+}
