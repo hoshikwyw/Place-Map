@@ -3,8 +3,8 @@
 import { useActionState } from 'react'
 import { moveImage, removeImage, uploadImage } from '@/actions/images'
 import type { ImageRow } from '@/lib/api'
-import { SubmitButton } from '@/components/form-parts'
-import { Badge, Button, Card, Empty, ErrorBanner, fileInputClass } from '@/components/ui'
+import { PendingButton, SubmitButton } from '@/components/form-parts'
+import { Badge, Card, Empty, ErrorBanner, fileInputClass } from '@/components/ui'
 
 /**
  * Order matters beyond looks: the first image is the one the bot sends with the
@@ -83,25 +83,24 @@ export function ImageManager({
               </span>
 
               <form action={moveImage.bind(null, placeId, image.id, 'up')}>
-                <Button variant="ghost" type="submit" disabled={index === 0}>
+                <PendingButton variant="ghost" disabled={index === 0}>
                   ↑
-                </Button>
+                </PendingButton>
               </form>
               <form action={moveImage.bind(null, placeId, image.id, 'down')}>
-                <Button variant="ghost" type="submit" disabled={index === images.length - 1}>
+                <PendingButton variant="ghost" disabled={index === images.length - 1}>
                   ↓
-                </Button>
+                </PendingButton>
               </form>
               <form action={removeImage.bind(null, placeId, image.id)}>
-                <Button
+                <PendingButton
                   variant="danger"
-                  type="submit"
                   onClick={(event) => {
                     if (!window.confirm('Remove this photo?')) event.preventDefault()
                   }}
                 >
                   Remove
-                </Button>
+                </PendingButton>
               </form>
             </li>
           ))}

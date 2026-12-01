@@ -13,7 +13,7 @@ import { Button } from '@/components/ui'
 export function ActionButton({ label }: { label: string }) {
   const { pending } = useFormStatus()
   return (
-    <Button type="submit" variant="ghost" disabled={pending}>
+    <Button type="submit" variant="ghost" loading={pending}>
       {pending ? 'Saving…' : label}
     </Button>
   )

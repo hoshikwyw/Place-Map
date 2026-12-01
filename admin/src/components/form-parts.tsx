@@ -14,7 +14,7 @@ import { Button, Field, Input, Textarea } from './ui'
 export function SubmitButton({ children = 'Save' }: { children?: string }) {
   const { pending } = useFormStatus()
   return (
-    <Button type="submit" disabled={pending}>
+    <Button type="submit" loading={pending}>
       {pending ? 'Saving…' : children}
     </Button>
   )
@@ -26,7 +26,7 @@ export function DeleteButton({ label = 'Delete', confirm }: { label?: string; co
     <Button
       type="submit"
       variant="danger"
-      disabled={pending}
+      loading={pending}
       onClick={(event) => {
         if (!window.confirm(confirm)) event.preventDefault()
       }}
@@ -46,7 +46,7 @@ export function ConfirmButton({ children, confirm }: { children: string; confirm
     <Button
       type="submit"
       variant="ghost"
-      disabled={pending}
+      loading={pending}
       onClick={(event) => {
         if (!window.confirm(confirm)) event.preventDefault()
       }}
@@ -200,7 +200,7 @@ export function CoordinateFields({ lat, lng }: { lat?: number | null; lng?: numb
               }
             }}
           />
-          <Button type="button" variant="ghost" disabled={looking} onClick={() => void useLink(link)}>
+          <Button type="button" variant="ghost" loading={looking} onClick={() => void useLink(link)}>
             {looking ? 'Opening…' : 'Use'}
           </Button>
         </div>
@@ -241,4 +241,14 @@ export function CoordinateFields({ lat, lng }: { lat?: number | null; lng?: numb
       </div>
     </div>
   )
+}
+
+/**
+ * Any submit button that should show it is working: a spinner while its own
+ * form's action runs, and no second click. For the small one-click forms -
+ * move a photo, remove an icon, sign out - that have no label to change.
+ */
+export function PendingButton(props: React.ComponentProps<typeof Button>) {
+  const { pending } = useFormStatus()
+  return <Button type="submit" {...props} loading={pending} />
 }

@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { Logo } from './logo'
+import { Spinner } from './skeleton'
 
 /**
  * The whole component library. Hand-rolled rather than pulled from a kit: the
@@ -98,13 +99,29 @@ export function Checkbox({
 export function Button({
   variant = 'primary',
   className = '',
+  loading = false,
+  children,
   ...props
-}: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'ghost' | 'danger' }) {
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: 'primary' | 'ghost' | 'danger'
+  /** Its action is running: a spinner before the label, and no second click. */
+  loading?: boolean
+}) {
   // The recipes live in globals.css (.btn), shared with links that look like
   // buttons. `ghost` keeps its name here but is the outlined one.
   const styles = { primary: 'btn-primary', ghost: 'btn-secondary', danger: 'btn-danger' }[variant]
 
-  return <button {...props} className={`btn ${styles} ${className}`} />
+  return (
+    <button
+      {...props}
+      disabled={props.disabled || loading}
+      aria-busy={loading || undefined}
+      className={`btn ${styles} ${loading ? 'gap-2' : ''} ${className}`}
+    >
+      {loading && <Spinner />}
+      {children}
+    </button>
+  )
 }
 
 /** Shows an API message verbatim - those are written to be read by a human. */

@@ -237,6 +237,49 @@ body {
 }
 
 /*
+ * Loading skeletons (components/skeleton.tsx): a tinted block with a band of
+ * light sweeping across it. The band is the surface colour, so it reads in
+ * both themes without a second set of values. Under reduced motion the
+ * sweep stops (see below) and the blocks simply sit there - still a skeleton.
+ */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-tint-soft);
+}
+
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--color-surface) 70%, transparent),
+    transparent
+  );
+  animation: skeleton-sweep 1.4s ease-in-out infinite;
+}
+
+@keyframes skeleton-sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* The ring a pending button shows (Spinner in components/skeleton.tsx). */
+.spinner {
+  animation: spinner-turn 0.8s linear infinite;
+}
+
+@keyframes spinner-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/*
  * Anyone who has asked their system for less motion gets none - the press
  * scale above, the theme fade, any transition added later. Sweeping on
  * purpose, as on the public site: a list of class names would miss whatever

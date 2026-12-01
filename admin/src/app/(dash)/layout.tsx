@@ -5,7 +5,7 @@ import { listReviews, listSuggestions } from '@/lib/api'
 import { Logo } from '@/components/logo'
 import { NavLink } from '@/components/nav-link'
 import { ThemeToggle } from '@/components/theme-toggle'
-import { Button } from '@/components/ui'
+import { PendingButton } from '@/components/form-parts'
 
 /**
  * The auth boundary for every page in this group. A layout runs before the
@@ -96,9 +96,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <div className="ml-auto flex shrink-0 items-center gap-2">
             <ThemeToggle labels={{ theme: 'Theme', light: 'Light', dark: 'Dark' }} />
             <form action={signOut}>
-              <Button variant="ghost" type="submit">
+              <PendingButton variant="ghost">
                 Sign out
-              </Button>
+              </PendingButton>
             </form>
           </div>
         </div>

@@ -1,8 +1,8 @@
 'use client'
 
 import { useActionState } from 'react'
-import { SubmitButton } from './form-parts'
-import { Button, ErrorBanner, fileInputClass } from './ui'
+import { PendingButton, SubmitButton } from './form-parts'
+import { ErrorBanner, fileInputClass } from './ui'
 import type { ActionState } from '@/actions/auth'
 
 /**
@@ -72,9 +72,9 @@ export function IconUpload({
         {src && (
           // Its own form: a button inside the edit form would submit that one.
           <form action={remove.bind(null, id)}>
-            <Button variant="danger" type="submit">
+            <PendingButton variant="danger">
               Remove
-            </Button>
+            </PendingButton>
           </form>
         )}
       </div>
