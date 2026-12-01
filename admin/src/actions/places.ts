@@ -124,3 +124,72 @@ export async function deletePlace(id: number): Promise<void> {
   revalidatePath('/places')
   redirect('/places')
 }
+
+const plural = (count: number) => `${count} ${count === 1 ? 'place' : 'places'}`
+
+/**
+ * The bulk bar on the places list: one change to every place ticked. Which
+ * change is the button pressed (`op`); the category or brand comes from the
+ * bar's own picker. One request, so the batch lands or fails as a whole.
+ */
+export async function bulkUpdatePlaces(_state: ActionState, form: FormData): Promise<ActionState> {
+  await requireSession()
+
+  const ids = [...new Set(form.getAll('ids').map(Number))].filter((id) => Number.isSafeInteger(id) && id > 0)
+  if (ids.length === 0) return fail('Tick at least one place first')
+
+  const op = form.get('op')
+  let changes: Parameters<typeof api.bulkUpdatePlaces>[1]
+  let done: (count: number) => string
+
+  if (op === 'hide' || op === 'show') {
+    changes = { is_active: op === 'show' }
+    done = (count) => `${op === 'show' ? 'Showed' : 'Hid'} ${plural(count)}`
+  } else if (op === 'category') {
+    const categoryId = number(form, 'category_id')
+    if (!categoryId) return fail('Pick the category to move them to')
+    const category = (await api.listCategories().catch(() => [])).find((row) => row.id === categoryId)
+    changes = { category_id: categoryId }
+    done = (count) => `Moved ${plural(count)} to ${category ? nameOf(category.name, category.slug) : 'the category'}`
+  } else if (op === 'brand') {
+    const raw = text(form, 'brand_id')
+    if (!raw) return fail('Pick a brand, or "No brand"')
+    if (raw === 'none') {
+      changes = { brand_id: null }
+      done = (count) => `Took ${plural(count)} out of their brand`
+    } else {
+      const brandId = Number(raw)
+      const brand = (await api.listBrands().catch(() => [])).find((row) => row.id === brandId)
+      changes = { brand_id: brandId }
+      done = (count) => `Linked ${plural(count)} to ${brand ? nameOf(brand.name, brand.slug) : 'the brand'}`
+    }
+  } else {
+    return fail('Unknown change')
+  }
+
+  let result
+  try {
+    result = await api.bulkUpdatePlaces(ids, changes)
+  } catch (error) {
+    return fail(errorMessage(error, 'Could not change those places'))
+  }
+
+  revalidatePath('/places')
+  revalidatePath('/brands')
+  await flash(
+    'success',
+    done(result.updated.length),
+    // Branch names are a place's own: linking says what is left to do.
+    op === 'brand' && changes.brand_id
+      ? 'Give each its branch name on its own page.'
+      : result.missing.length > 0
+        ? `${plural(result.missing.length)} had already been deleted.`
+        : undefined,
+  )
+  return { done: Date.now() }
+}
+
+/** A catalog row's name for a message: the first language that has one. */
+function nameOf(name: Record<string, string>, fallback: string) {
+  return name.en ?? Object.values(name)[0] ?? fallback
+}

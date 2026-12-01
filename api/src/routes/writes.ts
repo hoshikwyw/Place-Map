@@ -11,6 +11,7 @@ import {
   UpdateBrandSchema,
   UpdateCategorySchema,
   UpdatePlaceSchema,
+  BulkUpdatePlacesSchema,
   SUGGESTION_STATUSES,
   UpdateReviewSchema,
   UpdateSuggestionSchema,
@@ -20,7 +21,7 @@ import { db } from '../db.js'
 import { requireApiKey } from '../lib/auth.js'
 import { badRequest, fromPostgres, notFound } from '../lib/errors.js'
 import { fetchPage } from '../lib/page.js'
-import { purgeAmenities, purgeBrands, purgeCategories, purgePlace } from '../lib/purge.js'
+import { purgeAmenities, purgeBrands, purgeCategories, purgePlace, purgePlaces } from '../lib/purge.js'
 import { CACHE_CONTROL } from '../lib/response.js'
 import type { AppBindings, Env } from '../types.js'
 
@@ -494,6 +495,29 @@ writes.patch('/places/:id', async (c) => {
 
   noStore(c)
   return c.json({ data })
+})
+
+// PATCH /v1/places - one change to many places: the dashboard's bulk bar.
+//
+// One UPDATE ... WHERE id IN (...), so the batch lands or fails as a whole,
+// and one purge for all of it. Ids that match no place are not an error - one
+// may have been deleted in another tab - they are reported back as missing.
+writes.patch('/places', async (c) => {
+  const { ids, changes } = await parseBody(c, BulkUpdatePlacesSchema)
+
+  // Leaving a brand leaves its branch name behind too, as on the single form:
+  // otherwise the now-independent place still reads "Shwe Ba · Junction City".
+  const update = changes.brand_id === null ? { ...changes, branch: null } : changes
+
+  const { data, error } = await db(c.env).from('places').update(update).in('id', ids).select('id')
+  if (error) throw fromPostgres(error, 'update places')
+
+  const updated = (data ?? []).map((row) => Number(row.id))
+  const found = new Set(updated)
+  if (updated.length > 0) await purgePlaces(c.env)
+
+  noStore(c)
+  return c.json({ data: { updated, missing: ids.filter((id) => !found.has(id)) } })
 })
 
 writes.delete('/places/:id', async (c) => {

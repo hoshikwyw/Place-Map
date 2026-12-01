@@ -1,7 +1,8 @@
 import Link from 'next/link'
-import { listCategories, listPlaces } from '@/lib/api'
+import { listBrands, listCategories, listPlaces } from '@/lib/api'
 import { imageUrl } from '@/lib/image-url'
 import { LOCALES } from '@/lib/form'
+import { BulkItem, BulkSelect } from '@/components/bulk-select'
 import { Rating } from '@/components/rating'
 import { CardGrid, RecordCard } from '@/components/record-card'
 import { Select } from '@/components/select'
@@ -38,9 +39,12 @@ export default async function PlacesPage({
   const page = Math.max(1, Number(params.page ?? 1) || 1)
   const categoryId = params.category ? Number(params.category) : undefined
 
-  const [categories, places] = await Promise.all([
+  // Brands only feed the bulk bar's picker; a failure there must not take
+  // the list down with it.
+  const [categories, places, brands] = await Promise.all([
     listCategories(),
     listPlaces({ categoryId, query: params.q, page, limit: PAGE_SIZE }),
+    listBrands().catch(() => []),
   ])
 
   const primary = LOCALES[0] ?? 'en'
@@ -119,45 +123,51 @@ export default async function PlacesPage({
           <Empty>{params.q ? `Nothing matches “${params.q}”.` : 'No places yet.'}</Empty>
         </Card>
       ) : (
-        <CardGrid>
-          {places.data.map((place) => {
-            const category = byId.get(place.category_id)
-            // The first photo by sort order: the same one the public card and
-            // the bot use, so the dashboard shows what visitors see.
-            const cover = [...(place.images ?? [])].sort((a, b) => a.sort_order - b.sort_order)[0]
-            return (
-              <li key={place.id}>
-                <RecordCard
-                  href={`/places/${place.id}`}
-                  icon={category?.icon}
-                  imageUrl={imageUrl(cover?.storage_path)}
-                  // A branch's name alone would read as a duplicate of its
-                  // sisters', so its branch name goes beside it.
-                  title={
-                    (place.name[primary] ?? Object.values(place.name)[0] ?? place.slug) +
-                    (place.branch ? ` · ${place.branch[primary] ?? Object.values(place.branch)[0] ?? ''}` : '')
-                  }
-                  detail={`${category ? label(category) : '—'} · ${place.slug}`}
-                  badges={
-                    <>
-                      <Rating rating={place.rating} count={place.rating_count} />
-                      {/* Missing translations are worth surfacing here: they are
-                          invisible until someone browses in that language. */}
-                      {LOCALES.filter((locale) => !place.name[locale]).map((locale) => (
-                        <Badge key={locale} tone="warn">
-                          no {locale}
-                        </Badge>
-                      ))}
-                      {!place.is_active && <Badge tone="warn">hidden</Badge>}
-                      {place.lat == null && <Badge>no map</Badge>}
-                      {!cover && <Badge>no photo</Badge>}
-                    </>
-                  }
-                />
-              </li>
-            )
-          })}
-        </CardGrid>
+        <BulkSelect
+          ids={places.data.map((place) => place.id)}
+          categories={categories.map((category) => ({ value: String(category.id), label: label(category) }))}
+          brands={brands.map((brand) => ({ value: String(brand.id), label: brand.name[primary] ?? Object.values(brand.name)[0] ?? brand.slug }))}
+        >
+          <CardGrid>
+            {places.data.map((place) => {
+              const category = byId.get(place.category_id)
+              // The first photo by sort order: the same one the public card and
+              // the bot use, so the dashboard shows what visitors see.
+              const cover = [...(place.images ?? [])].sort((a, b) => a.sort_order - b.sort_order)[0]
+              return (
+                <BulkItem key={place.id} id={place.id} label={place.name[primary] ?? place.slug}>
+                  <RecordCard
+                    href={`/places/${place.id}`}
+                    icon={category?.icon}
+                    imageUrl={imageUrl(cover?.storage_path)}
+                    // A branch's name alone would read as a duplicate of its
+                    // sisters', so its branch name goes beside it.
+                    title={
+                      (place.name[primary] ?? Object.values(place.name)[0] ?? place.slug) +
+                      (place.branch ? ` · ${place.branch[primary] ?? Object.values(place.branch)[0] ?? ''}` : '')
+                    }
+                    detail={`${category ? label(category) : '—'} · ${place.slug}`}
+                    badges={
+                      <>
+                        <Rating rating={place.rating} count={place.rating_count} />
+                        {/* Missing translations are worth surfacing here: they are
+                            invisible until someone browses in that language. */}
+                        {LOCALES.filter((locale) => !place.name[locale]).map((locale) => (
+                          <Badge key={locale} tone="warn">
+                            no {locale}
+                          </Badge>
+                        ))}
+                        {!place.is_active && <Badge tone="warn">hidden</Badge>}
+                        {place.lat == null && <Badge>no map</Badge>}
+                        {!cover && <Badge>no photo</Badge>}
+                      </>
+                    }
+                  />
+                </BulkItem>
+              )
+            })}
+          </CardGrid>
+        </BulkSelect>
       )}
 
       {totalPages > 1 && (

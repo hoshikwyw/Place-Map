@@ -280,3 +280,74 @@ describe('saving an existing record', () => {
     expect(JSON.parse(jar.get('place-map-flash')!)).toMatchObject({ title: 'Brand saved' })
   })
 })
+
+describe('the bulk bar on the places list', () => {
+  let sent: { url: string; body: unknown }[] = []
+
+  beforeEach(async () => {
+    const { signIn } = await import('@/actions/auth')
+    const login = new FormData()
+    login.set('password', 'correct-horse-battery-staple')
+    await signIn({}, login).catch(() => {})
+    jar.delete('place-map-flash')
+
+    sent = []
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      const url = String(input)
+      if (init?.method === 'PATCH') {
+        const body = JSON.parse(String(init.body)) as { ids: number[] }
+        sent.push({ url, body })
+        return Response.json({ data: { updated: body.ids.filter((id) => id !== 99), missing: body.ids.filter((id) => id === 99) } })
+      }
+      if (url.includes('/v1/admin/categories')) return Response.json({ data: [{ id: 3, slug: 'cafes', name: { en: 'Cafes' } }] })
+      if (url.includes('/v1/admin/brands')) return Response.json({ data: [{ id: 5, slug: 'shwe-ba', name: { en: 'Shwe Ba' } }] })
+      return Response.json({ data: {} })
+    })
+  })
+
+  const bulk = async (fields: Record<string, string>, ids = ['4', '7']) => {
+    const form = new FormData()
+    for (const id of ids) form.append('ids', id)
+    for (const [key, value] of Object.entries(fields)) form.set(key, value)
+    const { bulkUpdatePlaces } = await import('@/actions/places')
+    return bulkUpdatePlaces({}, form)
+  }
+  const toast = () => JSON.parse(jar.get('place-map-flash') ?? 'null')
+
+  it('hides every ticked place in one request, and says how many', async () => {
+    const result = await bulk({ op: 'hide' })
+    expect(result.done).toBeTypeOf('number')
+    expect(sent).toEqual([{ url: 'https://api.test/v1/places', body: { ids: [4, 7], changes: { is_active: false } } }])
+    expect(toast()).toMatchObject({ type: 'success', title: 'Hid 2 places' })
+  })
+
+  it('names the category they moved to', async () => {
+    await bulk({ op: 'category', category_id: '3' })
+    expect(sent[0]!.body).toEqual({ ids: [4, 7], changes: { category_id: 3 } })
+    expect(toast()).toMatchObject({ title: 'Moved 2 places to Cafes' })
+  })
+
+  it('links them to a brand, and says the branch names are still to do', async () => {
+    await bulk({ op: 'brand', brand_id: '5' })
+    expect(sent[0]!.body).toEqual({ ids: [4, 7], changes: { brand_id: 5 } })
+    expect(toast()).toMatchObject({ title: 'Linked 2 places to Shwe Ba', description: 'Give each its branch name on its own page.' })
+  })
+
+  it('takes "No brand" as clearing the brand', async () => {
+    await bulk({ op: 'brand', brand_id: 'none' })
+    expect(sent[0]!.body).toEqual({ ids: [4, 7], changes: { brand_id: null } })
+  })
+
+  it('mentions places that were deleted meanwhile', async () => {
+    await bulk({ op: 'show' }, ['4', '99'])
+    expect(toast()).toMatchObject({ title: 'Showed 1 place', description: '1 place had already been deleted.' })
+  })
+
+  it('refuses without a tick, a picked category or a picked brand - before calling the API', async () => {
+    expect((await bulk({ op: 'hide' }, [])).error).toBeTruthy()
+    expect((await bulk({ op: 'category' })).error).toBeTruthy()
+    expect((await bulk({ op: 'brand' })).error).toBeTruthy()
+    expect((await bulk({ op: 'delete' })).error).toBeTruthy()
+    expect(sent).toHaveLength(0)
+  })
+})

@@ -6,6 +6,8 @@ import { fail, flash } from '@/lib/flash'
 
 export interface ActionState {
   error?: string
+  /** When the action last succeeded, for a form that stays on screen and has to reset itself (the bulk bar). */
+  done?: number
 }
 
 export async function signIn(_state: ActionState, form: FormData): Promise<ActionState> {

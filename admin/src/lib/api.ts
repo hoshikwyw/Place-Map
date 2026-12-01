@@ -259,6 +259,16 @@ export const createPlace = (body: unknown) =>
 export const updatePlace = (id: number, body: unknown) =>
   request<PlaceRow>(`/v1/places/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
 
+/** One change to many places (PATCH /v1/places): the bulk bar on the places list. */
+export const bulkUpdatePlaces = (
+  ids: number[],
+  changes: { is_active?: boolean; category_id?: number; brand_id?: number | null },
+) =>
+  request<{ updated: number[]; missing: number[] }>('/v1/places', {
+    method: 'PATCH',
+    body: JSON.stringify({ ids, changes }),
+  })
+
 export const deletePlace = (id: number) =>
   request<PlaceRow>(`/v1/places/${id}`, { method: 'DELETE' })
 

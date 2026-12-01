@@ -29,6 +29,7 @@ import {
   UpdateSuggestionSchema,
   UpdateCategorySchema,
   UpdatePlaceSchema,
+  BulkUpdatePlacesSchema,
 } from '@place-map/shared'
 import type { Env } from './types.js'
 
@@ -670,6 +671,28 @@ const paths = {
       }),
       responses: { '201': json('Created. Returns the raw row.', itemOf(ref('PlaceRow'))), ...errors('400', '401') },
     },
+    patch: {
+      tags: ['Admin: places'],
+      operationId: 'bulkUpdatePlaces',
+      summary: 'Apply one change to many places',
+      description:
+        'Show or hide, move to a category, or set or clear the brand, for up to 100 places in one write. Clearing the brand clears the branch name too. Ids that match no place are reported as missing, not refused.',
+      security: ADMIN,
+      requestBody: requestBody('BulkUpdatePlaces', { ids: [4, 7, 12], changes: { is_active: false } }),
+      responses: {
+        '200': json(
+          'What was changed.',
+          itemOf({
+            type: 'object',
+            properties: {
+              updated: { type: 'array', items: { type: 'integer' } },
+              missing: { type: 'array', items: { type: 'integer' } },
+            },
+          }),
+        ),
+        ...errors('400', '401'),
+      },
+    },
   },
 
   '/v1/places/{id}/images/reorder': {
@@ -1006,6 +1029,7 @@ export function openApiSpec(env: Env): Json {
         UpdateCategory: schema(UpdateCategorySchema, 'input'),
         CreatePlace: schema(CreatePlaceSchema, 'input'),
         UpdatePlace: schema(UpdatePlaceSchema, 'input'),
+        BulkUpdatePlaces: schema(BulkUpdatePlacesSchema, 'input'),
         CreatePlaceImage: schema(CreatePlaceImageSchema, 'input'),
         ReorderImages: schema(ReorderImagesSchema, 'input'),
         Review: schema(ReviewSchema, 'output'),

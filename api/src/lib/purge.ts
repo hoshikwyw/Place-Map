@@ -126,3 +126,12 @@ export function purgePlace(env: Env, id: number, slug?: string, options: { branc
 export function purgeBrands(env: Env): Promise<void> {
   return purge(env, ['v1:category:', 'v1:places:', 'v1:place:', 'v1:brand:'])
 }
+
+/**
+ * A bulk change to places (PATCH /v1/places). The places may be anywhere and
+ * on any brand, so it reaches as far as a branch edit does - but once for the
+ * whole batch, not once per place.
+ */
+export function purgePlaces(env: Env): Promise<void> {
+  return purge(env, ['v1:place:', 'v1:category:', 'v1:places:', 'v1:brand:'])
+}

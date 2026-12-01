@@ -179,6 +179,35 @@ export const UpdatePlaceSchema = PlaceFields.partial()
 
 export type UpdatePlace = z.infer<typeof UpdatePlaceSchema>
 
+/** The most places one bulk change touches: two pages of the dashboard list. */
+export const BULK_PLACES_MAX = 100
+
+/**
+ * One change applied to several places at once - the dashboard's bulk bar.
+ *
+ * Only the fields that mean the same thing for every place picked: shown or
+ * hidden, which category, which brand. Anything that is a place's own (its
+ * name, address, hours) is edited one at a time. Clearing the brand clears
+ * the branch name too, as the single-place form does.
+ */
+export const BulkUpdatePlacesSchema = z.object({
+  ids: z
+    .array(z.number().int().positive())
+    .min(1, 'pick at least one place')
+    .max(BULK_PLACES_MAX, `at most ${BULK_PLACES_MAX} places at once`)
+    .refine((ids) => new Set(ids).size === ids.length, 'a place is listed twice'),
+  changes: z
+    .object({
+      is_active: z.boolean().optional(),
+      category_id: z.number().int().positive().optional(),
+      brand_id: z.number().int().positive().nullable().optional(),
+    })
+    .strict()
+    .refine((value) => Object.keys(value).length > 0, 'no change given'),
+})
+
+export type BulkUpdatePlaces = z.infer<typeof BulkUpdatePlacesSchema>
+
 // --------------------------------------------------------------------- images
 
 /**
