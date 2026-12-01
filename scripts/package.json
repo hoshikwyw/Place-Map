@@ -9,14 +9,17 @@
     "webhook": "node --env-file=../.env src/set-webhook.ts",
     "icons": "node src/generate-brand.ts",
     "brand": "node src/generate-brand.ts",
-    "smoke": "node src/smoke.ts"
+    "smoke": "node src/smoke.ts",
+    "db:setup": "node src/db-setup.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",
+    "pg": "^8.23.1",
     "sharp": "^0.34.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "@types/pg": "^8.23.1",
     "typescript": "^5.6.0"
   }
 }

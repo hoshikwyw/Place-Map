@@ -1528,6 +1528,32 @@ the moment it fails you are deploying and do not want to come back here.
 
 ---
 
+## Development database
+
+`.env` is the **production** database. Anything run locally against it -
+`pnpm dev`, a test that creates a place, a migration - changes the live site.
+A second, free Supabase project keeps local work off it:
+
+1. Create a new Supabase project (free tier). Note its database password.
+2. `cp .env.development.example .env.development` and fill in `SUPABASE_URL`,
+   `SUPABASE_SERVICE_ROLE_KEY` and `DATABASE_URL` from the **new** project.
+3. `pnpm --filter @place-map/scripts db:setup` - runs every migration in order,
+   the sample data, and `db/check.sql`. Add `-- --dry-run` to see the list first.
+
+From then on `pnpm dev`, the website's and the dashboard's `dev` scripts read
+`.env.development` on top of `.env`, so they use the development project. The
+API's `pnpm dev` says which database it is using when it starts.
+
+**Leave no database setting out of `.env.development`.** A setting missing
+there falls back to `.env`, which is production. `db:setup` refuses to run when
+`.env.development` names the production project, or when its two URLs name
+different projects.
+
+New migrations go to the development project first (`db:setup` again - every
+migration and the seed are safe to re-run), and to production once they work.
+The deploy scripts (`upload`, `webhook`) still read `.env` only: they are for
+production.
+
 ## Operations
 
 | Task | How | When |

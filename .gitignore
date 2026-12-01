@@ -8,6 +8,7 @@ dist/
 .env
 .env.*
 !.env.example
+!.env.development.example
 *.log
 .DS_Store
 
