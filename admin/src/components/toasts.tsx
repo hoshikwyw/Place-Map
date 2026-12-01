@@ -17,6 +17,13 @@ export function Toasts() {
   const theme = useSyncExternalStore(subscribeTheme, readTheme, () => 'system' as const)
 
   useEffect(() => {
+    // Ding's own chime - a short tone per type, made with Web Audio, so there
+    // is no sound file to load. Every toast here follows a click, which is
+    // what browsers ask for before a page may play sound.
+    toast.configure({ sound: true, volume: 0.5 })
+  }, [])
+
+  useEffect(() => {
     const show = () => {
       const raw = readCookie(FLASH_COOKIE)
       if (raw === null) return
