@@ -106,7 +106,10 @@ with expected (migration, file, kind, parent, object, why) as (values
 
   -- 0015_search_misses
   ('0015_search_misses', '0015_search_misses.sql', 'table',    '-', 'search_misses',      'Searches that found nothing, for the dashboard'),
-  ('0015_search_misses', '0015_search_misses.sql', 'function', '-', 'record_search_miss', 'Counts a search that found nothing')
+  ('0015_search_misses', '0015_search_misses.sql', 'function', '-', 'record_search_miss', 'Counts a search that found nothing'),
+
+  -- 0016_checked_at
+  ('0016_checked_at', '0016_checked_at.sql', 'column', 'places', 'checked_at', 'When an editor last confirmed a place')
 ),
 
 found as (

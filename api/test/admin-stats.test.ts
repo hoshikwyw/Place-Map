@@ -26,6 +26,10 @@ let asked: string[] = []
 function fakeCount(search: string): number {
   if (search.includes('images=is.null')) return 2
   if (search.includes('lat=is.null')) return 3
+  if (search.includes('opening_hours=is.null')) return 8
+  if (search.includes('phone=is.null')) return 9
+  if (search.includes('address=is.null')) return 11
+  if (search.includes('checked_at=lt.')) return 12
   if (search.includes('name->>my=is.null')) return 4
   if (search.includes('name->>en=is.null')) return 0
   if (search.includes('category_id=eq.1') && search.includes('is_active=eq.false')) return 1
@@ -72,7 +76,8 @@ describe('GET /v1/admin/stats', () => {
     const { data } = (await response.json()) as { data: Record<string, any> }
 
     expect(data.places).toEqual({ total: 10, live: 9, hidden: 1 })
-    expect(data.missing).toEqual({ photo: 2, map: 3, name: { en: 0, my: 4 } })
+    expect(data.missing).toEqual({ photo: 2, map: 3, hours: 8, phone: 9, address: 11, name: { en: 0, my: 4 } })
+    expect(data.stale).toBe(12)
     expect(data.categories).toEqual([
       expect.objectContaining({ slug: 'cafes', places: 6, hidden: 1 }),
       expect.objectContaining({ slug: 'bars', places: 4, hidden: 0, is_active: false }),
@@ -102,8 +107,48 @@ describe('GET /v1/admin/places filters', () => {
   })
 
   it('refuses a filter it does not know, rather than ignoring it', async () => {
-    for (const query of ['missing=hours', 'missing=name:fr', 'missing=name:', 'status=draft']) {
+    for (const query of ['missing=wifi', 'missing=name:fr', 'missing=name:', 'status=draft']) {
       expect((await get(`/v1/admin/places?${query}`)).status).toBe(400)
+    }
+  })
+})
+
+describe('places nobody has checked lately', () => {
+  it('counts only live ones, and lists them longest-unchecked first', async () => {
+    await get('/v1/admin/stats')
+    const stale = asked.find((q) => q.includes('checked_at=lt.'))!
+    expect(stale).toContain('is_active=eq.true')
+    // About STALE_DAYS (180) days back.
+    const cutoff = new Date(/checked_at=lt\.([^&]+)/.exec(stale)![1]!)
+    const days = (Date.now() - cutoff.getTime()) / 86_400_000
+    expect(Math.round(days)).toBe(180)
+
+    asked = []
+    await get('/v1/admin/places?missing=stale&status=live')
+    expect(asked[0]).toContain('checked_at=lt.')
+    expect(asked[0]).toContain('order=checked_at.asc,sort_order.asc,id.asc')
+  })
+
+  it('still answers the overview when checked_at is not there yet', async () => {
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+      const url = new URL(String(input))
+      const search = decodeURIComponent(url.search)
+      if (search.includes('checked_at')) return Response.json({ code: '42703', message: 'column does not exist' }, { status: 400 })
+      if (url.pathname === '/rest/v1/categories') return Response.json([])
+      return new Response('[]', { headers: { 'Content-Type': 'application/json', 'Content-Range': '*/1' } })
+    })
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const response = await get('/v1/admin/stats')
+    spy.mockRestore()
+    expect(response.status).toBe(200)
+    expect(((await response.json()) as { data: { stale: unknown } }).data.stale).toBeNull()
+  })
+
+  it('lists the new gaps with the same filters it counts', async () => {
+    for (const [gap, filter] of [['hours', 'opening_hours=is.null'], ['phone', 'phone=is.null'], ['address', 'address=is.null']]) {
+      asked = []
+      await get(`/v1/admin/places?missing=${gap}`)
+      expect(asked[0]).toContain(filter)
     }
   })
 })

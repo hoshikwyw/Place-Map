@@ -91,6 +91,8 @@ export interface PlaceRow {
   rating_count: number
   is_active: boolean
   sort_order: number
+  /** When an editor last confirmed it (0016_checked_at.sql); absent before that runs. */
+  checked_at?: string
   /** Only the list endpoint fills this: enough to draw a thumbnail. */
   images?: { storage_path: string; sort_order: number }[]
 }
@@ -229,7 +231,9 @@ export const getPlace = (id: number) => request<PlaceRow>(`/v1/admin/places/${id
 /** The overview's numbers (GET /v1/admin/stats). */
 export interface Stats {
   places: { total: number; live: number; hidden: number }
-  missing: { photo: number; map: number; name: Record<string, number> }
+  missing: { photo: number; map: number; hours: number; phone: number; address: number; name: Record<string, number> }
+  /** Live places nobody has checked for STALE_DAYS; null before 0016_checked_at.sql has run. */
+  stale: number | null
   categories: {
     id: number
     slug: string
@@ -292,7 +296,7 @@ export const updatePlace = (id: number, body: unknown) =>
 /** One change to many places (PATCH /v1/places): the bulk bar on the places list. */
 export const bulkUpdatePlaces = (
   ids: number[],
-  changes: { is_active?: boolean; category_id?: number; brand_id?: number | null },
+  changes: { is_active?: boolean; category_id?: number; brand_id?: number | null; checked?: true },
 ) =>
   request<{ updated: number[]; missing: number[] }>('/v1/places', {
     method: 'PATCH',
@@ -419,3 +423,7 @@ export const findSimilarPlaces = (probe: SimilarProbe) => {
   if (probe.exclude != null) params.set('exclude', String(probe.exclude))
   return request<SimilarPlace[]>(`/v1/admin/places/similar?${params}`)
 }
+
+/** "Still correct": an editor looked at the place and nothing needed changing. */
+export const markPlaceChecked = (id: number) =>
+  request<{ id: number; checked_at: string }>(`/v1/places/${id}/checked`, { method: 'POST' })

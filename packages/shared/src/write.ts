@@ -201,6 +201,8 @@ export const BulkUpdatePlacesSchema = z.object({
       is_active: z.boolean().optional(),
       category_id: z.number().int().positive().optional(),
       brand_id: z.number().int().positive().nullable().optional(),
+      /** An editor looked at them and they are right: sets checked_at to now. */
+      checked: z.literal(true).optional(),
     })
     .strict()
     .refine((value) => Object.keys(value).length > 0, 'no change given'),

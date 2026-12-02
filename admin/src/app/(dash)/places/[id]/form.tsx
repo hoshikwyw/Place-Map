@@ -2,9 +2,11 @@
 
 import Link from 'next/link'
 import { useActionState, type ReactNode } from 'react'
-import { createPlace, deletePlace, updatePlace } from '@/actions/places'
+import { STALE_DAYS } from '@place-map/shared'
+import { createPlace, deletePlace, markChecked, updatePlace } from '@/actions/places'
+import { exactTime, when } from '@/lib/activity'
 import type { AmenityRow, BrandRow, CategoryRow, PlaceRow } from '@/lib/api'
-import { CoordinateFields, DeleteButton, LocalizedField, SubmitButton } from '@/components/form-parts'
+import { CoordinateFields, DeleteButton, LocalizedField, PendingButton, SubmitButton } from '@/components/form-parts'
 import { OpeningHoursField } from '@/components/hours-field'
 import { LinksField } from '@/components/links-field'
 import { AmenitiesField } from '@/components/amenities-field'
@@ -76,6 +78,8 @@ export function PlaceForm({
           </div>
         }
       />
+
+      {editing && place.checked_at && <Checked id={place.id} at={place.checked_at} />}
 
       {/* A plain surface, not <Card>: Card clips its overflow, and a clipped
           box stops the save bar below from sticking to the screen. */}
@@ -247,5 +251,38 @@ export function PlaceForm({
         </Card>
       )}
     </>
+  )
+}
+
+/**
+ * When an editor last confirmed this place, and "Still correct" for when they
+ * have looked again and nothing needed changing. Saving the form counts as
+ * checking too. Overdue past STALE_DAYS, which is when it joins "To check".
+ */
+function Checked({ id, at }: { id: number; at: string }) {
+  const overdue = Date.now() - new Date(at).getTime() > STALE_DAYS * 86_400_000
+  return (
+    <div
+      className={`mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-4 py-2.5 text-sm ${
+        overdue
+          ? 'border-[var(--color-accent)]/40 bg-[var(--color-tint-soft)]'
+          : 'border-[var(--color-line)] bg-[var(--color-surface)]'
+      }`}
+    >
+      <p className="min-w-0 flex-1">
+        <span className={overdue ? 'font-bold text-[var(--color-accent)]' : 'text-[var(--color-muted)]'}>
+          {overdue ? 'Due a check: ' : ''}last checked{' '}
+          <time dateTime={at} title={exactTime(at)} suppressHydrationWarning>
+            {when(at)}
+          </time>
+        </span>
+        <span className="hidden text-[var(--color-muted)] sm:inline"> · saving counts too</span>
+      </p>
+      <form action={markChecked.bind(null, id)}>
+        <PendingButton variant="ghost" className="h-8 px-3 text-sm" title="Nothing to change: mark it checked today">
+          Still correct
+        </PendingButton>
+      </form>
+    </div>
   )
 }

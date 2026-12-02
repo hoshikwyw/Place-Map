@@ -88,9 +88,17 @@ function Numbers({ stats }: { stats: Stats }) {
   return (
     <div className="space-y-8">
       <Section title="Waiting for you">
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className={`grid gap-3 sm:grid-cols-2 ${stats.stale != null ? 'lg:grid-cols-3' : ''}`}>
           <Tile href="/reviews" count={stats.reviews_waiting} label="reviews to publish or hide" done="No reviews waiting" />
           <Tile href="/suggestions" count={stats.suggestions_new} label="unread suggestions" done="No unread suggestions" />
+          {stats.stale != null && (
+            <Tile
+              href="/places?status=live&missing=stale"
+              count={stats.stale}
+              label="places not checked in six months"
+              done="Every place checked in the last six months"
+            />
+          )}
         </div>
       </Section>
 
@@ -98,6 +106,15 @@ function Numbers({ stats }: { stats: Stats }) {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <Tile href="/places?missing=photo" count={stats.missing.photo} label="without a photo" done="Every place has a photo" />
           <Tile href="/places?missing=map" count={stats.missing.map} label="without a map pin" done="Every place is on the map" />
+          {stats.missing.hours !== undefined && (
+            <Tile href="/places?missing=hours" count={stats.missing.hours} label="without opening hours" done="Every place has its hours" />
+          )}
+          {stats.missing.phone !== undefined && (
+            <Tile href="/places?missing=phone" count={stats.missing.phone} label="without a phone number" done="Every place has a phone number" />
+          )}
+          {stats.missing.address !== undefined && (
+            <Tile href="/places?missing=address" count={stats.missing.address} label="without an address" done="Every place has an address" />
+          )}
           {LOCALES.map((locale) => (
             <Tile
               key={locale}

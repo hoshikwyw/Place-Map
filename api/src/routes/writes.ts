@@ -391,6 +391,8 @@ writes.get('/admin/places', async (c) => {
     // Same generated column the public search uses, so the admin list and the
     // public results agree about what a query matches.
     if (search) query = query.ilike('search_text', `%${search.replace(/[%_,()*\\]/g, '')}%`)
+    // The ones to check: longest unchecked first, the order to work through them.
+    if (gap === 'stale') query = query.order('checked_at', { ascending: true })
     return query.order('sort_order', { ascending: true }).order('id', { ascending: true }).range(start, end)
   }
 
@@ -435,12 +437,18 @@ writes.get('/admin/stats', async (c) => {
   if (error) throw fromPostgres(error, 'list categories')
 
   const langs = languages(c.env)
-  const [total, hidden, noPhoto, noMap, names, perCategory, hiddenPerCategory, brands, reviewsWaiting, suggestionsNew] =
+  const [total, hidden, noPhoto, noMap, noHours, noPhone, noAddress, stale, names, perCategory, hiddenPerCategory, brands, reviewsWaiting, suggestionsNew] =
     await Promise.all([
       places(),
       places('hidden'),
       places(undefined, 'photo'),
       places(undefined, 'map'),
+      places(undefined, 'hours'),
+      places(undefined, 'phone'),
+      places(undefined, 'address'),
+      // Needs checked_at (0016_checked_at.sql): until it has run, null - and the
+      // dashboard leaves the tile out - rather than no overview at all.
+      places('live', 'stale').catch(() => null),
       Promise.all(langs.map((lang) => places(undefined, `name:${lang}`))),
       Promise.all((categories ?? []).map((category) => places(undefined, undefined, Number(category.id)))),
       Promise.all((categories ?? []).map((category) => places('hidden', undefined, Number(category.id)))),
@@ -456,6 +464,9 @@ writes.get('/admin/stats', async (c) => {
       missing: {
         photo: noPhoto,
         map: noMap,
+        hours: noHours,
+        phone: noPhone,
+        address: noAddress,
         name: Object.fromEntries(langs.map((lang, index) => [lang, names[index] ?? 0])),
       },
       categories: (categories ?? []).map((category, index) => ({
@@ -463,6 +474,8 @@ writes.get('/admin/stats', async (c) => {
         places: perCategory[index] ?? 0,
         hidden: hiddenPerCategory[index] ?? 0,
       })),
+      // Live places only: a hidden one is nobody's to visit, so nothing to check.
+      stale,
       brands,
       reviews_waiting: reviewsWaiting,
       suggestions_new: suggestionsNew,
@@ -796,6 +809,25 @@ writes.post('/places', async (c) => {
   return c.json({ data }, 201)
 })
 
+// POST /v1/places/:id/checked - "Still correct": an editor looked and nothing
+// needed changing. Only checked_at moves, so the public site is untouched and
+// nothing is purged; the activity log ignores it (0016_checked_at.sql).
+writes.post('/places/:id/checked', async (c) => {
+  const id = parseId(c.req.param('id'))
+  const { data, error } = await db(c.env)
+    .from('places')
+    .update({ checked_at: new Date().toISOString() })
+    .eq('id', id)
+    .select('id, checked_at')
+    .maybeSingle()
+
+  if (error) throw fromPostgres(error, 'mark place checked')
+  if (!data) throw notFound(`Place ${id} not found`)
+
+  noStore(c)
+  return c.json({ data })
+})
+
 writes.patch('/places/:id', async (c) => {
   const id = parseId(c.req.param('id'))
   const body = await parseBody(c, UpdatePlaceSchema)
@@ -805,12 +837,14 @@ writes.patch('/places/:id', async (c) => {
   // rename would otherwise leave the previous URL serving the previous data.
   const { data: before } = await supabase.from('places').select('slug, brand_id').eq('id', id).maybeSingle()
 
-  const { data, error } = await supabase
-    .from('places')
-    .update(body)
-    .eq('id', id)
-    .select()
-    .maybeSingle()
+  // Saved from its own form: an editor has had the whole place in front of
+  // them, so it counts as checked (0016_checked_at.sql).
+  const save = (changes: Record<string, unknown>) =>
+    supabase.from('places').update(changes).eq('id', id).select().maybeSingle()
+  let { data, error } = await save({ ...body, checked_at: new Date().toISOString() })
+  // PGRST204: no such column - an API deployed before 0016 has run. Saving
+  // must not wait on the migration.
+  if (error?.code === 'PGRST204') ({ data, error } = await save(body))
 
   if (error) throw fromPostgres(error, 'update place')
   if (!data) throw notFound(`Place ${id} not found`)
@@ -835,7 +869,9 @@ writes.patch('/places', async (c) => {
 
   // Leaving a brand leaves its branch name behind too, as on the single form:
   // otherwise the now-independent place still reads "Shwe Ba · Junction City".
-  const update = changes.brand_id === null ? { ...changes, branch: null } : changes
+  const { checked, ...columns } = changes
+  const update: Record<string, unknown> = changes.brand_id === null ? { ...columns, branch: null } : { ...columns }
+  if (checked) update.checked_at = new Date().toISOString()
 
   const { data, error } = await db(c.env).from('places').update(update).in('id', ids).select('id')
   if (error) throw fromPostgres(error, 'update places')

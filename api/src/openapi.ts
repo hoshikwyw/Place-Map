@@ -38,6 +38,7 @@ import {
   DismissSearchMissesSchema,
   SEARCH_MISSES_MAX,
   SIMILAR_MAX,
+  STALE_DAYS,
 } from '@place-map/shared'
 import type { Env } from './types.js'
 
@@ -684,7 +685,7 @@ const paths = {
       operationId: 'bulkUpdatePlaces',
       summary: 'Apply one change to many places',
       description:
-        'Show or hide, move to a category, or set or clear the brand, for up to 100 places in one write. Clearing the brand clears the branch name too. Ids that match no place are reported as missing, not refused.',
+        'Show or hide, move to a category, set or clear the brand, or mark as checked (`checked: true`, which sets `checked_at`), for up to 100 places in one write. Clearing the brand clears the branch name too. Ids that match no place are reported as missing, not refused.',
       security: ADMIN,
       requestBody: requestBody('BulkUpdatePlaces', { ids: [4, 7, 12], changes: { is_active: false } }),
       responses: {
@@ -699,6 +700,22 @@ const paths = {
           }),
         ),
         ...errors('400', '401'),
+      },
+    },
+  },
+
+  '/v1/places/{id}/checked': {
+    post: {
+      tags: ['Admin: places'],
+      operationId: 'markPlaceChecked',
+      summary: 'Mark a place as checked and still correct',
+      description:
+        'Sets `checked_at` to now and changes nothing else, so nothing public changes and the activity log records nothing. Saving the place with PATCH /v1/places/{id} counts as checking it too, as does `changes.checked` in a bulk update.',
+      security: ADMIN,
+      parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+      responses: {
+        '200': json('When it was checked.', itemOf({ type: 'object', properties: { id: { type: 'integer' }, checked_at: { type: 'string', format: 'date-time' } } })),
+        ...errors('400', '401', '404'),
       },
     },
   },
@@ -965,7 +982,7 @@ const paths = {
           name: 'missing',
           in: 'query',
           required: false,
-          description: 'Only places still missing something: `photo`, `map` (no pin), or `name:<language>` (no name in that language).',
+          description: 'Only places still missing something: `photo`, `map` (no pin), `hours`, `phone`, `address`, `name:<language>` (no name in that language), or `stale` - not checked by an editor for ' + STALE_DAYS + ' days, longest first.',
           schema: { type: 'string', example: 'name:my' },
         },
         p('Page'),
@@ -981,7 +998,7 @@ const paths = {
       operationId: 'adminStats',
       summary: 'The numbers on the dashboard overview',
       description:
-        'Places in total, live and hidden; how many lack a photo, a map pin or a name in each language; places per category; brands; reviews waiting and unread suggestions. Each count uses the same filter as `/v1/admin/places`, so it matches the list it links to.',
+        'Places in total, live and hidden; how many lack a photo, a map pin, opening hours, a phone number, an address or a name in each language; how many live places nobody has checked for ' + STALE_DAYS + ' days (null before migration 0016); places per category; brands; reviews waiting and unread suggestions. Each count uses the same filter as `/v1/admin/places`, so it matches the list it links to.',
       security: ADMIN,
       responses: {
         '200': json(
@@ -995,9 +1012,13 @@ const paths = {
                 properties: {
                   photo: { type: 'integer' },
                   map: { type: 'integer' },
+                  hours: { type: 'integer' },
+                  phone: { type: 'integer' },
+                  address: { type: 'integer' },
                   name: { type: 'object', additionalProperties: { type: 'integer' } },
                 },
               },
+              stale: { type: 'integer', nullable: true },
               categories: { type: 'array', items: { type: 'object' } },
               brands: { type: 'integer' },
               reviews_waiting: { type: 'integer' },

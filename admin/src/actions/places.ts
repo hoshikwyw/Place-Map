@@ -143,7 +143,10 @@ export async function bulkUpdatePlaces(_state: ActionState, form: FormData): Pro
   let changes: Parameters<typeof api.bulkUpdatePlaces>[1]
   let done: (count: number) => string
 
-  if (op === 'hide' || op === 'show') {
+  if (op === 'checked') {
+    changes = { checked: true }
+    done = (count) => `Marked ${places(count)} checked`
+  } else if (op === 'hide' || op === 'show') {
     changes = { is_active: op === 'show' }
     done = (count) => `${op === 'show' ? 'Showed' : 'Hid'} ${places(count)}`
   } else if (op === 'category') {
@@ -217,4 +220,19 @@ export async function checkDuplicates(probe: api.SimilarProbe): Promise<SimilarP
   } catch {
     return []
   }
+}
+
+/** "Still correct" on a place's page: checked today, nothing else changed. */
+export async function markChecked(id: number): Promise<void> {
+  await requireSession()
+  try {
+    await api.markPlaceChecked(id)
+  } catch (error) {
+    await flash('error', errorMessage(error, 'Could not mark it checked'))
+    return
+  }
+  await flash('success', 'Marked checked', 'It drops off the list of places to check for six months.')
+  revalidatePath(`/places/${id}`)
+  revalidatePath('/places')
+  revalidatePath('/')
 }

@@ -335,6 +335,12 @@ describe('the bulk bar on the places list', () => {
     expect(toast()).toMatchObject({ title: 'Linked 2 places to Shwe Ba', description: 'Give each its branch name on its own page.' })
   })
 
+  it('marks every ticked place checked', async () => {
+    await bulk({ op: 'checked' })
+    expect(sent[0]!.body).toEqual({ ids: [4, 7], changes: { checked: true } })
+    expect(toast()).toMatchObject({ type: 'success', title: 'Marked 2 places checked' })
+  })
+
   it('takes "No brand" as clearing the brand', async () => {
     await bulk({ op: 'brand', brand_id: 'none' })
     expect(sent[0]!.body).toEqual({ ids: [4, 7], changes: { brand_id: null } })
@@ -545,5 +551,41 @@ describe('the place form’s duplicate check', () => {
     answer = Response.json({ error: { message: 'Not found' } }, { status: 404 })
     const { checkDuplicates } = await import('@/actions/places')
     expect(await checkDuplicates({ names: ['x'], branches: [], brandId: null, lat: null, lng: null, exclude: null })).toEqual([])
+  })
+})
+
+describe('"Still correct" on a place', () => {
+  let sent: { method: string; url: string }[] = []
+  let answer: Response
+
+  beforeEach(async () => {
+    const { signIn } = await import('@/actions/auth')
+    const login = new FormData()
+    login.set('password', 'correct-horse-battery-staple')
+    await signIn({}, login).catch(() => {})
+    jar.delete('place-map-flash')
+
+    sent = []
+    answer = Response.json({ data: { id: 4, checked_at: '2026-12-02T10:00:00Z' } })
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      sent.push({ method: init?.method ?? 'GET', url: String(input) })
+      return answer
+    })
+  })
+
+  const toast = () => JSON.parse(jar.get('place-map-flash') ?? 'null')
+
+  it('marks it checked, and nothing else', async () => {
+    const { markChecked } = await import('@/actions/places')
+    await markChecked(4)
+    expect(sent).toEqual([{ method: 'POST', url: 'https://api.test/v1/places/4/checked' }])
+    expect(toast()).toMatchObject({ type: 'success', title: 'Marked checked' })
+  })
+
+  it('says so when it could not', async () => {
+    answer = Response.json({ error: { message: 'Place 4 not found' } }, { status: 404 })
+    const { markChecked } = await import('@/actions/places')
+    await markChecked(4)
+    expect(toast()).toMatchObject({ type: 'error', title: 'Place 4 not found' })
   })
 })

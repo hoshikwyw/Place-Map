@@ -36,13 +36,19 @@ type Params = { q?: string; category?: string; page?: string; status?: string; m
 
 /**
  * The quick filters above the list - what the overview's numbers link to.
- * `missing` takes the API's values: photo, map, name:<locale>.
+ * `missing` takes the API's values: photo, map, hours, phone, address,
+ * name:<locale>, and stale (not checked for STALE_DAYS).
  */
-function quickFilters(): { label: string; status?: 'hidden'; missing?: string }[] {
+function quickFilters(): { label: string; status?: 'hidden' | 'live'; missing?: string }[] {
   return [
+    // Live only, as the overview counts them: a hidden place is nobody's to visit.
+    { label: 'To check', status: 'live', missing: 'stale' },
     { label: 'Hidden', status: 'hidden' },
     { label: 'No photo', missing: 'photo' },
     { label: 'No map pin', missing: 'map' },
+    { label: 'No hours', missing: 'hours' },
+    { label: 'No phone', missing: 'phone' },
+    { label: 'No address', missing: 'address' },
     ...LOCALES.map((locale) => ({ label: `No ${languageName(locale)} name`, missing: `name:${locale}` })),
   ]
 }
@@ -52,8 +58,7 @@ function readFilters(params: Params) {
   const status: 'live' | 'hidden' | undefined =
     params.status === 'hidden' || params.status === 'live' ? params.status : undefined
   const missing =
-    params.missing === 'photo' ||
-    params.missing === 'map' ||
+    ['photo', 'map', 'hours', 'phone', 'address', 'stale'].includes(params.missing ?? '') ||
     LOCALES.some((locale) => params.missing === `name:${locale}`)
       ? params.missing
       : undefined
@@ -208,6 +213,7 @@ export default async function PlacesPage({
             <>
               <BarButton op="hide">Hide</BarButton>
               <BarButton op="show">Show</BarButton>
+              <BarButton op="checked">Mark checked</BarButton>
               <BarDivider />
               <span className="flex items-center gap-2">
                 <Select
