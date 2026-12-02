@@ -1,4 +1,4 @@
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
 import type { z } from 'zod'
 import {
   CreateAmenitySchema,
@@ -11,6 +11,7 @@ import {
   UpdateBrandSchema,
   UpdateCategorySchema,
   UpdatePlaceSchema,
+  BULK_PLACES_MAX,
   BulkUpdatePlacesSchema,
   BulkUpdateReviewsSchema,
   BulkUpdateSuggestionsSchema,
@@ -372,9 +373,11 @@ writes.delete('/reviews/:id', async (c) => {
   return c.json({ data })
 })
 
-writes.get('/admin/places', async (c) => {
-  const page = Math.max(1, Number(c.req.query('page') ?? 1))
-  const limit = Math.min(100, Math.max(1, Number(c.req.query('limit') ?? 50)))
+/**
+ * The dashboard list's filters and order, on any select - so the list and
+ * "select all matching" cannot disagree about which places match.
+ */
+function adminPlaces(c: Context<AppBindings>) {
   const categoryId = c.req.query('category_id')
   const brandId = c.req.query('brand_id')
   const search = c.req.query('q')?.trim()
@@ -383,10 +386,8 @@ writes.get('/admin/places', async (c) => {
   const gap = parseGap(c.env, c.req.query('missing'))
 
   const supabase = db(c.env)
-  const build = (start: number, end: number) => {
-    // The photos come along so the dashboard list can show a thumbnail; it
-    // takes the first by sort_order, the same one the public card uses.
-    let query = supabase.from('places').select(`*, ${GAP_EMBED}`, { count: 'exact' })
+  return (columns: string, start: number, end: number) => {
+    let query = supabase.from('places').select(columns, { count: 'exact' })
     query = applyGapFilters(c.env, query, status, gap)
     if (categoryId) query = query.eq('category_id', Number(categoryId))
     if (brandId) query = query.eq('brand_id', Number(brandId))
@@ -397,9 +398,27 @@ writes.get('/admin/places', async (c) => {
     if (gap === 'stale') query = query.order('checked_at', { ascending: true })
     return query.order('sort_order', { ascending: true }).order('id', { ascending: true }).range(start, end)
   }
+}
+
+// GET /v1/admin/places/ids - the same filters, every page at once, ids only:
+// what "Select all 240 matching" ticks. As many as one bulk change takes.
+writes.get('/admin/places/ids', async (c) => {
+  // GAP_EMBED because "no photo" filters on the joined photos.
+  const { data, error } = await adminPlaces(c)(`id, ${GAP_EMBED}`, 0, BULK_PLACES_MAX - 1)
+  if (error) throw fromPostgres(error, 'list place ids')
+  noStore(c)
+  return c.json({ data: ((data ?? []) as unknown as { id: number }[]).map((row) => Number(row.id)) })
+})
+
+writes.get('/admin/places', async (c) => {
+  const page = Math.max(1, Number(c.req.query('page') ?? 1))
+  const limit = Math.min(100, Math.max(1, Number(c.req.query('limit') ?? 50)))
+  const build = adminPlaces(c)
 
   const from = (page - 1) * limit
-  const { data, error, count } = await fetchPage(build, from, from + limit - 1)
+  // The photos come along so the dashboard list can show a thumbnail; it takes
+  // the first by sort_order, the same one the public card uses.
+  const { data, error, count } = await fetchPage((start, end) => build(`*, ${GAP_EMBED}`, start, end), from, from + limit - 1)
 
   if (error) throw fromPostgres(error, 'list places')
 

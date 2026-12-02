@@ -182,8 +182,12 @@ export const UpdatePlaceSchema = PlaceFields.partial()
 
 export type UpdatePlace = z.infer<typeof UpdatePlaceSchema>
 
-/** The most places one bulk change touches: two pages of the dashboard list. */
-export const BULK_PLACES_MAX = 100
+/**
+ * The most places one bulk change touches. Their ids travel in one URL to the
+ * database, so that the change is one statement - and one Undo; 500 of them
+ * stay well inside what a URL may hold.
+ */
+export const BULK_PLACES_MAX = 500
 
 /**
  * One change applied to several places at once - the dashboard's bulk bar.

@@ -113,6 +113,35 @@ describe('GET /v1/admin/places filters', () => {
   })
 })
 
+describe('GET /v1/admin/places/ids', () => {
+  const read = async (path: string) => {
+    asked = []
+    const response = await worker.fetch(new Request(`https://api.test${path}`, { headers: { 'X-API-Key': 'key' } }), env, ctx)
+    return { response, query: new URL(asked.find((request) => request.startsWith('/rest/v1/places'))!, 'https://db.test').searchParams }
+  }
+
+  it('matches exactly what the list does, in its order, on every page at once', async () => {
+    const filters = '?category_id=2&brand_id=7&q=tea&status=live&missing=stale'
+    const list = await read(`/v1/admin/places${filters}&page=3`)
+    const ids = await read(`/v1/admin/places/ids${filters}`)
+    expect(ids.response.status).toBe(200)
+    expect(ids.response.headers.get('Cache-Control')).toContain('no-store')
+    const rest = (query: URLSearchParams) =>
+      [...query].filter(([key]) => !['select', 'offset', 'limit', 'checked_at'].includes(key))
+    expect(rest(ids.query)).toEqual(rest(list.query))
+    expect(ids.query.get('checked_at')).toMatch(/^lt\./)
+    expect(ids.query.get('offset')).toBe('0')
+    expect(ids.query.get('limit')).toBe('500')
+    expect(ids.query.get('select')).toMatch(/^id,/)
+  })
+
+  it('refuses a filter it does not know, rather than selecting everything', async () => {
+    const response = await worker.fetch(
+      new Request('https://api.test/v1/admin/places/ids?missing=wifi', { headers: { 'X-API-Key': 'key' } }), env, ctx)
+    expect(response.status).toBe(400)
+  })
+})
+
 describe('places nobody has checked lately', () => {
   it('counts only live ones, and lists them longest-unchecked first', async () => {
     await get('/v1/admin/stats')

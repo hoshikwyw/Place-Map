@@ -227,6 +227,16 @@ export async function bulkUpdatePlaces(_state: ActionState, form: FormData): Pro
   return { done: Date.now() }
 }
 
+/** "Select all 240 matching": the ids behind the list's filters, every page of it. */
+export async function matchingPlaceIds(filter: api.PlaceFilter): Promise<{ ids: number[] } | { error: string }> {
+  await requireSession()
+  try {
+    return { ids: await api.listPlaceIds(filter) }
+  } catch (error) {
+    return { error: errorMessage(error, 'Could not select them all') }
+  }
+}
+
 /** A catalog row's name for a message: the first language that has one. */
 function nameOf(name: Record<string, string>, fallback: string) {
   return name.en ?? Object.values(name)[0] ?? fallback

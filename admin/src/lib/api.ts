@@ -199,7 +199,8 @@ export async function listAllPlaces(): Promise<PlaceRow[]> {
   return all
 }
 
-export async function listPlaces(options: {
+/** Which places: the list's own filters, without the paging. */
+export interface PlaceFilter {
   categoryId?: number
   /** Only the branches of this brand. */
   brandId?: number
@@ -208,15 +209,25 @@ export async function listPlaces(options: {
   status?: 'live' | 'hidden' | 'closed'
   /** Only places still missing this: 'photo', 'map', or 'name:<locale>'. */
   missing?: string
-  page?: number
-  limit?: number
-} = {}): Promise<{ data: PlaceRow[]; meta: Meta }> {
+}
+
+/** Every place the filter matches, not one page of them - at most BULK_PLACES_MAX. */
+export const listPlaceIds = (filter: PlaceFilter) => request<number[]>(`/v1/admin/places/ids?${filterParams(filter)}`)
+
+function filterParams(options: PlaceFilter): URLSearchParams {
   const params = new URLSearchParams()
   if (options.categoryId) params.set('category_id', String(options.categoryId))
   if (options.status) params.set('status', options.status)
   if (options.missing) params.set('missing', options.missing)
   if (options.brandId) params.set('brand_id', String(options.brandId))
   if (options.query) params.set('q', options.query)
+  return params
+}
+
+export async function listPlaces(
+  options: PlaceFilter & { page?: number; limit?: number } = {},
+): Promise<{ data: PlaceRow[]; meta: Meta }> {
+  const params = filterParams(options)
   params.set('page', String(options.page ?? 1))
   params.set('limit', String(options.limit ?? 50))
 

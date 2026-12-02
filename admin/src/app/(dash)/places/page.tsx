@@ -1,11 +1,11 @@
 import Link from 'next/link'
-import { activeClosure } from '@place-map/shared'
+import { BULK_PLACES_MAX, activeClosure } from '@place-map/shared'
 import { TIME_ZONE } from '@/lib/activity'
 import { listBrands, listCategories, listPlaces } from '@/lib/api'
 import { imageUrl } from '@/lib/image-url'
 import { LOCALES } from '@/lib/form'
 import { languageName } from '@/lib/languages'
-import { bulkUpdatePlaces } from '@/actions/places'
+import { bulkUpdatePlaces, matchingPlaceIds } from '@/actions/places'
 import { BarButton, BarDivider, BulkItem, BulkSelect } from '@/components/bulk-select'
 import { BulkClose } from '@/components/bulk-close'
 import { Rating } from '@/components/rating'
@@ -87,12 +87,13 @@ export default async function PlacesPage({
   const page = Math.max(1, Number(params.page ?? 1) || 1)
   const categoryId = params.category ? Number(params.category) : undefined
   const { status, missing } = readFilters(params)
+  const filter = { categoryId, query: params.q, status, missing }
 
   // Brands only feed the bulk bar's picker; a failure there must not take
   // the list down with it.
   const [categories, places, brands] = await Promise.all([
     listCategories(),
-    listPlaces({ categoryId, query: params.q, status, missing, page, limit: PAGE_SIZE }),
+    listPlaces({ ...filter, page, limit: PAGE_SIZE }),
     listBrands().catch(() => []),
   ])
 
@@ -214,11 +215,16 @@ export default async function PlacesPage({
           ids={places.data.map((place) => place.id)}
           action={bulkUpdatePlaces}
           noun="place"
+          matching={{
+            total: places.meta.total,
+            count: Math.min(places.meta.total, BULK_PLACES_MAX),
+            load: matchingPlaceIds.bind(null, filter),
+          }}
           controls={
             <>
               <BarButton op="hide">Hide</BarButton>
               <BarButton op="show">Show</BarButton>
-              <BarButton op="checked">Mark checked</BarButton>
+              <BarButton op="checked" undoable={false}>Mark checked</BarButton>
               <BulkClose locales={LOCALES} />
               <BarDivider />
               <span className="flex items-center gap-2">

@@ -38,6 +38,7 @@ import {
   DismissSearchMissesSchema,
   SEARCH_MISSES_MAX,
   SIMILAR_MAX,
+  BULK_PLACES_MAX,
   STALE_DAYS,
 } from '@place-map/shared'
 import type { Env } from './types.js'
@@ -694,7 +695,7 @@ const paths = {
       operationId: 'bulkUpdatePlaces',
       summary: 'Apply one change to many places',
       description:
-        'Show or hide, move to a category, set or clear the brand, close for now or reopen (`closure`, null to reopen), or mark as checked (`checked: true`, which sets `checked_at`), for up to 100 places in one write. Clearing the brand clears the branch name too. Ids that match no place are reported as missing, not refused.',
+        'Show or hide, move to a category, set or clear the brand, close for now or reopen (`closure`, null to reopen), or mark as checked (`checked: true`, which sets `checked_at`), for up to ' + BULK_PLACES_MAX + ' places in one write. Clearing the brand clears the branch name too. Ids that match no place are reported as missing, not refused.',
       security: ADMIN,
       requestBody: requestBody('BulkUpdatePlaces', { ids: [4, 7, 12], changes: { is_active: false } }),
       responses: {
@@ -998,6 +999,25 @@ const paths = {
         { name: 'limit', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: 100, default: 50 } },
       ],
       responses: { '200': json('Raw rows.', listOf(ref('PlaceRow'))), ...errors('400', '401') },
+    },
+  },
+
+  '/v1/admin/places/ids': {
+    get: {
+      tags: ['Admin: reads'],
+      operationId: 'adminPlaceIds',
+      summary: 'The ids of every place a list filter matches',
+      description:
+        'What the dashboard’s “Select all matching” ticks. Takes the filters of `/v1/admin/places` and answers in its order, at most ' + BULK_PLACES_MAX + ' - as many as one bulk change takes.',
+      security: ADMIN,
+      parameters: [
+        { name: 'category_id', in: 'query', required: false, schema: { type: 'integer' } },
+        { name: 'brand_id', in: 'query', required: false, schema: { type: 'integer' } },
+        { name: 'q', in: 'query', required: false, schema: { type: 'string' } },
+        { name: 'status', in: 'query', required: false, schema: { type: 'string', enum: ['live', 'hidden', 'closed'] } },
+        { name: 'missing', in: 'query', required: false, schema: { type: 'string', example: 'name:my' } },
+      ],
+      responses: { '200': json('The ids.', itemOf({ type: 'array', items: { type: 'integer' } })), ...errors('400', '401') },
     },
   },
 

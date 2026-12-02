@@ -361,6 +361,20 @@ describe('the bulk bar on the places list', () => {
     expect(sent).toHaveLength(0)
   })
 
+  it('finds the ids behind the list’s filters, or says why not', async () => {
+    const { matchingPlaceIds } = await import('@/actions/places')
+    let url = ''
+    vi.stubGlobal('fetch', async (input: string) => {
+      url = String(input)
+      return Response.json({ data: [4, 7, 12] })
+    })
+    expect(await matchingPlaceIds({ categoryId: 3, query: 'tea', status: 'live', missing: undefined })).toEqual({ ids: [4, 7, 12] })
+    expect(url).toBe('https://api.test/v1/admin/places/ids?category_id=3&status=live&q=tea')
+
+    vi.stubGlobal('fetch', async () => Response.json({ error: { message: 'No such filter' } }, { status: 400 }))
+    expect(await matchingPlaceIds({})).toEqual({ error: 'No such filter' })
+  })
+
   it('takes "No brand" as clearing the brand', async () => {
     await bulk({ op: 'brand', brand_id: 'none' })
     expect(sent[0]!.body).toEqual({ ids: [4, 7], changes: { brand_id: null } })

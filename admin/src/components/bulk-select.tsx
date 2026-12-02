@@ -1,6 +1,7 @@
 'use client'
 
-import { createContext, useActionState, useContext, useEffect, useState, type ReactNode } from 'react'
+import { toast } from '@yusufceng1z/ding-react'
+import { createContext, useActionState, useContext, useEffect, useRef, useState, useTransition, type ReactNode } from 'react'
 import { useFormStatus } from 'react-dom'
 import type { ActionState } from '@/actions/auth'
 import { keepTyped } from '@/lib/keep-typed'
@@ -21,6 +22,9 @@ import { Button } from './ui'
 interface Selection {
   selected: Set<number>
   toggle: (id: number) => void
+  /** Some of the ticked rows are not on this page. */
+  across: boolean
+  noun: string
 }
 
 const SelectionContext = createContext<Selection | null>(null)
@@ -30,6 +34,7 @@ export function BulkSelect({
   action,
   noun,
   controls,
+  matching,
   children,
 }: {
   /** Every row on this page, for "Select all". */
@@ -39,6 +44,11 @@ export function BulkSelect({
   noun: string
   /** The bar's buttons: BarButtons, and any pickers they read. */
   controls: ReactNode
+  /**
+   * Offered once the whole page is ticked and there is more than it: the rows
+   * of every page. `count` is how many that will be, `total` how many there are.
+   */
+  matching?: { total: number; count: number; load: () => Promise<{ ids: number[] } | { error: string }> }
   children: ReactNode
 }) {
   const [selected, setSelected] = useState<Set<number>>(new Set())
@@ -59,10 +69,27 @@ export function BulkSelect({
 
   // Another page of the list (paging, a tab, a search) is a different set of rows.
   const idsKey = ids.join(',')
+  const shownKey = useRef(idsKey)
   useEffect(() => {
+    const before = new Set(shownKey.current.split(',').map(Number))
+    shownKey.current = idsKey
     const onPage = new Set(idsKey.split(',').map(Number))
-    setSelected((current) => new Set([...current].filter((id) => onPage.has(id))))
+    setSelected((current) =>
+      // Ticked across every page: let go of altogether, rather than quietly
+      // become the few of them that happen to be on this one.
+      [...current].some((id) => !before.has(id)) ? new Set() : new Set([...current].filter((id) => onPage.has(id))),
+    )
   }, [idsKey])
+
+  const [loading, startLoading] = useTransition()
+  const selectMatching = () =>
+    startLoading(async () => {
+      const asked = idsKey
+      const result = await matching!.load().catch(() => ({ error: 'Could not select them all' }))
+      if ('error' in result) toast.error(result.error)
+      // Moved to another page of the list meanwhile: no longer what was asked.
+      else if (shownKey.current === asked) setSelected(new Set(result.ids))
+    })
 
   // Escape lets go of the selection, as it closes anything else on screen.
   useEffect(() => {
@@ -76,9 +103,11 @@ export function BulkSelect({
   }, [selected.size])
 
   const allTicked = ids.length > 0 && ids.every((id) => selected.has(id))
+  const onPage = new Set(ids)
+  const across = [...selected].some((id) => !onPage.has(id))
 
   return (
-    <SelectionContext.Provider value={{ selected, toggle }}>
+    <SelectionContext.Provider value={{ selected, toggle, across, noun }}>
       <div data-selecting={selected.size > 0 || undefined} className="group/bulk">
         {children}
       </div>
@@ -103,11 +132,18 @@ export function BulkSelect({
               </p>
               <button
                 type="button"
-                onClick={() => setSelected(allTicked ? new Set() : new Set(ids))}
+                onClick={() => setSelected(allTicked ? new Set() : new Set([...selected, ...ids]))}
                 className="btn btn-ghost h-9 px-3 text-sm"
               >
                 {allTicked ? 'Select none' : `Select all ${ids.length}`}
               </button>
+              {matching && allTicked && !across && matching.total > ids.length && (
+                <Button type="button" variant="ghost" loading={loading} onClick={selectMatching} className="h-9 px-3 text-sm">
+                  {matching.count < matching.total
+                    ? `Select the first ${matching.count} of ${matching.total}`
+                    : `Select all ${matching.total} on every page`}
+                </Button>
+              )}
 
               <BarDivider />
               {controls}
@@ -145,14 +181,26 @@ export function BarButton({
   op,
   confirm,
   danger = false,
+  undoable = true,
   children,
 }: {
   op: string
   confirm?: Confirm
   danger?: boolean
+  /** Whether Activity can take it back - said when asking about rows not in sight. */
+  undoable?: boolean
   children: string
 }) {
   const { pending, data } = useFormStatus()
+  const selection = useContext(SelectionContext)
+  // A slip on two cards in front of you is one thing; on every page, ask.
+  const many: Confirm | undefined = selection?.across
+    ? {
+        title: `${children}: ${selection.selected.size} ${selection.noun}s?`,
+        message: `That includes the ones on other pages.${undoable ? ' You can undo it from Activity.' : ''}`,
+      }
+    : undefined
+  const question = confirm ?? many
   const mine = pending && data?.get('op') === op
   return (
     <Button
@@ -165,7 +213,7 @@ export function BarButton({
       className="h-10 px-3.5 text-sm"
       // The modal's yes button says what this one says: "Delete", "Hide".
       onClick={confirmFirst(
-        confirm && { tone: danger ? 'danger' : 'default', confirmLabel: children, ...(typeof confirm === 'string' ? { title: confirm } : confirm) },
+        question && { tone: danger ? 'danger' : 'default', confirmLabel: children, ...(typeof question === 'string' ? { title: question } : question) },
       )}
     >
       {children}

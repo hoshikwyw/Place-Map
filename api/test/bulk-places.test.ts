@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { BulkUpdatePlacesSchema } from '@place-map/shared'
+import { BULK_PLACES_MAX, BulkUpdatePlacesSchema } from '@place-map/shared'
 import worker from '../src/index'
 import type { Env } from '../src/types'
 
@@ -97,7 +97,7 @@ describe('PATCH /v1/places', () => {
       { ids: [1, 1], changes: { is_active: true } },
       { ids: [1], changes: {} },
       { ids: [1], changes: { name: { en: 'Same name for all' } } },
-      { ids: Array.from({ length: 101 }, (_, index) => index + 1), changes: { is_active: true } },
+      { ids: Array.from({ length: BULK_PLACES_MAX + 1 }, (_, index) => index + 1), changes: { is_active: true } },
     ]) {
       expect((await patch(body)).status).toBe(400)
     }
