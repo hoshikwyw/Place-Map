@@ -113,7 +113,11 @@ with expected (migration, file, kind, parent, object, why) as (values
 
   -- 0017_closure
   ('0017_closure', '0017_closure.sql', 'column',     'places', 'closure',              'Closed for now, and when it reopens'),
-  ('0017_closure', '0017_closure.sql', 'constraint', 'places', 'places_closure_shape', 'Stops a malformed date keeping a place shut')
+  ('0017_closure', '0017_closure.sql', 'constraint', 'places', 'places_closure_shape', 'Stops a malformed date keeping a place shut'),
+
+  -- 0018_rating_and_undo_fixes
+  ('0018_fixes', '0018_rating_and_undo_fixes.sql', 'fixed', '-', 'refresh_place_rating', 'A review waiting for approval no longer wipes a typed rating'),
+  ('0018_fixes', '0018_rating_and_undo_fixes.sql', 'fixed', '-', 'undo_activity',        'A photo moved twice in a row can be undone')
 ),
 
 found as (
@@ -136,6 +140,13 @@ found as (
         select 1 from pg_proc p
         join pg_namespace n on n.oid = p.pronamespace
         where n.nspname = 'public' and p.proname = e.object
+      )
+      -- A function that existed before and was corrected: is it the new one?
+      when 'fixed' then exists (
+        select 1 from pg_proc p
+        join pg_namespace n on n.oid = p.pronamespace
+        where n.nspname = 'public' and p.proname = e.object
+          and p.prosrc ~ 'tg_op <> ''INSERT''|is distinct from entry'
       )
       when 'constraint' then exists (
         select 1 from pg_constraint c

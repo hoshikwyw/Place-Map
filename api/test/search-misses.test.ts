@@ -49,6 +49,8 @@ const PLACE = {
 }
 
 let places: unknown[] = []
+/** Set to answer by the query: what was asked for decides what is there. */
+let placesFor: ((path: string) => unknown[]) | null = null
 let misses: unknown[] = []
 let rpcStatus = 200
 let listed: unknown[] = []
@@ -63,6 +65,7 @@ const json = (body: unknown, init: ResponseInit = {}) =>
 beforeEach(() => {
   deferred = []
   places = []
+  placesFor = null
   misses = []
   rpcStatus = 200
   listed = []
@@ -78,12 +81,14 @@ beforeEach(() => {
         : json({ code: 'PGRST202', message: 'function not found' }, { status: rpcStatus })
     }
     if (url.pathname === '/rest/v1/places') {
+      if (placesFor) return json(placesFor(decodeURIComponent(url.search)))
       return json(places, { headers: { 'Content-Range': `0-${Math.max(0, places.length - 1)}/${places.length}` } })
     }
     if (url.pathname === '/rest/v1/search_misses') {
       if (init?.method === 'PATCH') return json(listed)
       return json(listed, { headers: { 'Content-Range': `0-${Math.max(0, listed.length - 1)}/7` } })
     }
+    if (url.pathname === '/rest/v1/categories' && url.searchParams.has('slug')) return json([{ id: 1 }])
     // Brands for brand-name matching, categories for the assistant's words.
     return json([])
   })
@@ -121,6 +126,11 @@ describe('/v1/search counts what finds nothing', () => {
     expect(misses).toEqual([])
   })
 
+  it('does not count a search inside one category: it may be in another', async () => {
+    await get('/v1/search?q=mohinga&category=cafes')
+    expect(misses).toEqual([])
+  })
+
   it('still answers when counting fails (before the migration has run)', async () => {
     rpcStatus = 404
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -146,6 +156,29 @@ describe('/v1/assistant counts what it could not answer', () => {
 
   it('does not count "open now": the hour may be all that is missing', async () => {
     await get('/v1/assistant?q=mohinga%20open%20now')
+    expect(misses).toEqual([])
+  })
+
+  it('counts "mohinga near me" when others are near but nowhere sells mohinga', async () => {
+    placesFor = (query) => (query.includes('mohinga') ? [] : [PLACE])
+    await get('/v1/assistant?q=mohinga%20near%20me&lat=16.8&lng=96.15')
+    expect(misses).toEqual([{ miss_term: 'mohinga', miss_via: 'assistant' }])
+  })
+
+  it('does not count it when there is one, only not near', async () => {
+    // Near-me queries are cut to a box round the reader; the last look is not.
+    placesFor = (query) => (query.includes('lat=') ? [] : [PLACE])
+    await get('/v1/assistant?q=mohinga%20near%20me&lat=16.8&lng=96.15')
+    expect(misses).toEqual([])
+  })
+
+  it('counts it once when nothing at all is near', async () => {
+    await get('/v1/assistant?q=mohinga%20near%20me&lat=16.8&lng=96.15')
+    expect(misses).toEqual([{ miss_term: 'mohinga', miss_via: 'assistant' }])
+  })
+
+  it('does not count "near me" alone: it names nothing', async () => {
+    await get('/v1/assistant?q=near%20me&lat=16.8&lng=96.15')
     expect(misses).toEqual([])
   })
 
@@ -201,9 +234,15 @@ describe('POST /v1/search-misses/dismiss', () => {
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ data: { dismissed: 2 } })
     const patch = asked.find((request) => request.method === 'PATCH')!
-    expect(patch.path).toContain('term=in.(mohinga,tea)')
+    expect(patch.path).toContain('term=in.("mohinga","tea")')
     expect(patch.body).toHaveProperty('dismissed_at')
     expect(patch.body).not.toHaveProperty('ignored')
+  })
+
+  it('escapes quotes and backslashes, so a search typed in quotes can be cleared', async () => {
+    await post({ terms: ['"tea house"', 'a\\b, c'] })
+    const patch = asked.find((request) => request.method === 'PATCH')!
+    expect(patch.path.replace(/\+/g, ' ')).toContain(String.raw`term=in.("\"tea house\"","a\\b, c")`)
   })
 
   it('ignores them for good when asked', async () => {

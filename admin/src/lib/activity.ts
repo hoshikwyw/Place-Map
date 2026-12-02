@@ -35,7 +35,9 @@ const PRIORITY: ActivityTable[] = ['places', 'brands', 'categories', 'amenities'
  * Rows arrive newest first. All rows of one statement share `at` (it is the
  * transaction's time), so a bulk hide of five places, or a place deleted with
  * its photos, is one entry. Reordering photos is one write per photo, so
- * neighbouring reorders of the same place are folded together too.
+ * neighbouring reorders of the same place are folded together too. Not an
+ * undo of one: that is a single write already, and folded into what it undid
+ * there would be nothing left to press Redo on.
  */
 export function groupActivity(rows: ActivityRow[]): ActivityGroup[] {
   const writes: ActivityRow[][] = []
@@ -62,7 +64,7 @@ export function groupActivity(rows: ActivityRow[]): ActivityGroup[] {
     }
 
     const previous = groups[groups.length - 1]
-    if (previous && isReorder(previous) && isReorder(group) && previous.rows[0]!.place_id === group.rows[0]!.place_id) {
+    if (previous && !previous.isUndo && !group.isUndo && isReorder(previous) && isReorder(group) && previous.rows[0]!.place_id === group.rows[0]!.place_id) {
       previous.rows.push(...group.rows)
       previous.undone ||= group.undone
       continue

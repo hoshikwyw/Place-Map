@@ -22,6 +22,8 @@ import {
 import { ACTIVITY_PAGE_MAX, ACTIVITY_TABLES, UndoActivitySchema } from '@place-map/shared'
 import { DismissSearchMissesSchema, SEARCH_MISSES_MAX, type SearchMiss, type SearchMissList } from '@place-map/shared'
 import { SIMILAR_MAX, type SimilarPlace } from '@place-map/shared'
+import { inList } from '../lib/like.js'
+import { chunks, completeWrites, undoneAmong } from '../lib/activity.js'
 import { findSimilar, type Candidate, type Probe } from '../lib/similar.js'
 import type { ActivityPage, ActivityRow, ActivityTable, SuggestionStatus } from '@place-map/shared'
 import { db } from '../db.js'
@@ -492,6 +494,11 @@ writes.get('/admin/stats', async (c) => {
 // The rows are written by triggers (db/migrations/0013_activity.sql); this only
 // reads them, and adds each place as it is now so the dashboard can name and
 // link it without looking every one up.
+//
+// An entry is one write, and is always sent whole - a filter or a page size
+// decides which writes are listed, never how much of one. Undo reverses what
+// the dashboard was given, so half a write here would be half an undo: a
+// deleted place back without its photos, 60 of 80 hidden places shown again.
 writes.get('/admin/activity', async (c) => {
   const limit = Math.min(ACTIVITY_PAGE_MAX, Math.max(1, Number(c.req.query('limit') ?? 50) || 50))
   const before = c.req.query('before')
@@ -518,35 +525,35 @@ writes.get('/admin/activity', async (c) => {
     // A page must not end halfway through one statement - "Hid 5 places" on
     // this page and "Hid 2 places" on the next would both be wrong. The rows
     // sharing the cut-off's `at` move to the next page together, unless that
-    // statement alone is more than a page.
+    // statement alone is more than a page: then completeWrites fetches the rest.
     const cut = rows[limit]!.at
     const whole = entries.filter((row) => row.at !== cut)
     if (whole.length > 0) entries = whole
-    next = entries[entries.length - 1]!.id
+  }
+  entries = await completeWrites(supabase, entries)
+  if (rows.length > limit) {
+    // Past everything of the last write, now that it is all here.
+    const last = entries[entries.length - 1]!.at
+    next = Math.min(...entries.filter((row) => row.at === last).map((row) => row.id))
   }
 
   const placeIds = [...new Set(entries.map((row) => row.place_id).filter((id): id is number => id != null))]
   const places = new Map<number, ActivityRow['place']>()
-  if (placeIds.length > 0) {
-    const { data: found, error: placesError } = await supabase
-      .from('places')
-      .select('id, slug, name, branch')
-      .in('id', placeIds)
-    if (placesError) throw fromPostgres(placesError, 'list activity places')
-    for (const place of found ?? []) places.set(Number(place.id), place as ActivityRow['place'])
-  }
+  await Promise.all(
+    chunks(placeIds).map(async (ids) => {
+      const { data: found, error: placesError } = await supabase
+        .from('places')
+        .select('id, slug, name, branch')
+        .in('id', ids)
+      if (placesError) throw fromPostgres(placesError, 'list activity places')
+      for (const place of found ?? []) places.set(Number(place.id), place as ActivityRow['place'])
+    }),
+  )
 
   // Which of these an undo has already reversed (0014_undo.sql stamps undo_of
   // on what it writes). Before 0014 has run the column is missing: then
   // nothing is undone yet, and the log itself must still show.
-  const undone = new Set<number>()
-  if (entries.length > 0) {
-    const { data: undos, error: undoError } = await supabase
-      .from('activity')
-      .select('undo_of')
-      .in('undo_of', entries.map((row) => row.id))
-    if (!undoError) for (const undo of undos ?? []) undone.add(Number(undo.undo_of))
-  }
+  const undone = await undoneAmong(supabase, entries.map((row) => row.id))
 
   noStore(c)
   return c.json({
@@ -576,6 +583,11 @@ writes.post('/activity/undo', async (c) => {
     if (error.code === 'PM404') throw notFound(error.message)
     if (error.code === 'PM400' || error.code === 'PM409') throw badRequest(error.message)
     if (error.code === '23505') throw badRequest('It can’t come back: its web address (slug) is now used by something else')
+    // Postgres words the two ways round differently: removing a row others
+    // point at is an "update or delete", putting one back is an "insert or update".
+    if (error.code === '23503' && error.message.startsWith('update or delete')) {
+      throw badRequest('It can’t be removed: places still use it. Move them to another one first')
+    }
     if (error.code === '23503') throw badRequest('It can’t come back: something it belonged to has been deleted since')
     throw fromPostgres(error, 'undo')
   }
@@ -616,7 +628,9 @@ writes.post('/search-misses/dismiss', async (c) => {
   const { data, error } = await db(c.env)
     .from('search_misses')
     .update(ignore ? { ignored: true } : { dismissed_at: new Date().toISOString() })
-    .in('term', terms)
+    // Not .in(): it leaves a quote in the value as it is, and people do search
+    // for "tea house" with the quotes on.
+    .filter('term', 'in', inList(terms))
     .select('term')
 
   if (error) throw fromPostgres(error, 'dismiss search misses')
@@ -862,7 +876,9 @@ writes.patch('/places/:id', async (c) => {
 
   // Saved from its own form: an editor has had the whole place in front of
   // them, so it counts as checked (0016_checked_at.sql).
-  const { data, error } = await writePlace({ ...body, checked_at: new Date().toISOString() }, (row) =>
+  // `?checked=false`: changed by a tool, with nobody looking at the rest of it.
+  const checked = c.req.query('checked') === 'false' ? {} : { checked_at: new Date().toISOString() }
+  const { data, error } = await writePlace({ ...body, ...checked }, (row) =>
     supabase.from('places').update(row).eq('id', id).select().maybeSingle(),
   )
 

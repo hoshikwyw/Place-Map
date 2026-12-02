@@ -86,6 +86,11 @@ describe('saving a place from its form', () => {
     expect(recent(patch!.body!.checked_at)).toBe(true)
   })
 
+  it('leaves it alone with ?checked=false: a tool changed it, nobody looked', async () => {
+    expect((await call('PATCH', '/v1/places/4?checked=false', { brand_id: 7 })).status).toBe(200)
+    expect(patches()[0]!.body).toEqual({ brand_id: 7 })
+  })
+
   it('still saves when checked_at does not exist yet (0016 not run)', async () => {
     refuseColumn = true
     const response = await call('PATCH', '/v1/places/4', { phone: '09-1' })

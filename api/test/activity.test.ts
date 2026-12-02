@@ -55,9 +55,17 @@ beforeEach(() => {
     if (url.pathname === '/rest/v1/activity' && url.searchParams.has('undo_of')) {
       return Response.json(undos)
     }
+    const ats = url.searchParams.get('at')
+    if (url.pathname === '/rest/v1/activity' && ats) {
+      // The rest of each write: every row with one of these times, whatever the filter was.
+      const offset = Number(url.searchParams.get('offset') ?? 0)
+      const matching = activity.filter((entry) => ats.slice(4, -1).split(',').includes(entry.at))
+      return Response.json(matching.slice(offset, offset + Number(url.searchParams.get('limit'))))
+    }
     if (url.pathname === '/rest/v1/activity') {
+      const table = url.searchParams.get('table_name')?.slice(3)
       const limit = Number(url.searchParams.get('limit'))
-      return Response.json(activity.slice(0, limit))
+      return Response.json(activity.filter((entry) => !table || entry.table_name === table).slice(0, limit))
     }
     if (url.pathname === '/rest/v1/places') {
       return Response.json([{ id: 4, slug: 'tea-house', name: { en: 'Tea House' }, branch: null }])
@@ -114,11 +122,29 @@ describe('GET /v1/admin/activity', () => {
     expect(data.next).toBe(9)
   })
 
-  it('splits a write only when it alone is bigger than a page', async () => {
+  it('sends a write bigger than a page whole, and goes on after it', async () => {
     activity = [row(5, 'bulk'), row(4, 'bulk'), row(3, 'bulk'), row(2, 'bulk')]
     const { data } = (await (await get('?limit=2')).json()) as { data: { entries: { id: number }[]; next: number } }
-    expect(data.entries.map((entry) => entry.id)).toEqual([5, 4])
-    expect(data.next).toBe(4)
+    expect(data.entries.map((entry) => entry.id)).toEqual([5, 4, 3, 2])
+    expect(data.next).toBe(2)
+  })
+
+  it('sends a deleted place with its photos and reviews on the Places tab too, so Undo brings back all of it', async () => {
+    activity = [
+      { ...row(9, 'gone', 4), table_name: 'reviews' },
+      { ...row(8, 'gone', 4), table_name: 'place_images' },
+      row(7, 'gone', 4),
+      { ...row(6, 'other'), table_name: 'reviews' },
+    ]
+    const { data } = (await (await get('?table=places')).json()) as { data: { entries: { id: number }[] } }
+    expect(data.entries.map((entry) => entry.id)).toEqual([9, 8, 7])
+  })
+
+  it('reads on past the 1000 rows PostgREST gives at once', async () => {
+    activity = Array.from({ length: 1200 }, (_, index) => row(2000 - index, 'bulk'))
+    const { data } = (await (await get('?limit=60')).json()) as { data: { entries: unknown[]; next: number } }
+    expect(data.entries).toHaveLength(1200)
+    expect(data.next).toBe(801)
   })
 
   it('attaches each place as it is now, and null for one since deleted', async () => {
@@ -190,6 +216,15 @@ describe('POST /v1/activity/undo', () => {
 
     rpc = { status: 400, body: { code: 'PM404', message: 'That change is no longer in the log' } }
     expect((await undo({ ids: [5] })).status).toBe(404)
+  })
+
+  it('tells a thing still in use from one that cannot come back', async () => {
+    const said = async (message: string) => {
+      rpc = { status: 409, body: { code: '23503', message } }
+      return ((await (await undo({ ids: [5] })).json()) as { error: { message: string } }).error.message
+    }
+    expect(await said('update or delete on table "categories" violates foreign key constraint "x" on table "places"')).toContain('places still use it')
+    expect(await said('insert or update on table "place_images" violates foreign key constraint "x"')).toContain('has been deleted since')
   })
 
   it('explains a slug taken since, instead of a bare constraint error', async () => {

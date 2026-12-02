@@ -51,7 +51,7 @@ const row = (id: number, en: string) => ({
 
 let places: Record<number, ReturnType<typeof row>> = {}
 let failPatchOf: number | null = null
-let calls: { method: string; path: string; body: unknown }[] = []
+let calls: { method: string; path: string; search: string; body: unknown }[] = []
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -66,7 +66,7 @@ beforeEach(async () => {
     const url = new URL(String(input))
     const method = init?.method ?? 'GET'
     const body = init?.body ? JSON.parse(String(init.body)) : undefined
-    calls.push({ method, path: url.pathname, body })
+    calls.push({ method, path: url.pathname, search: url.search, body })
 
     const place = url.pathname.match(/^\/v1\/admin\/places\/(\d+)$/)
     if (place && method === 'GET') return json({ data: places[Number(place[1])] })
@@ -99,6 +99,8 @@ describe('makeBrandFromGroup', () => {
 
     expect(writes()[0]).toMatchObject({ method: 'POST', path: '/v1/brands', body: { slug: 'shwe-ba', name: { en: 'Shwe Ba' } } })
     expect(calls.find((c) => c.path === '/v1/places/1')?.body).toEqual({ brand_id: 9 })
+    // Nobody looked the places over: they stay on "To check".
+    expect(calls.filter((c) => c.method === 'PATCH').map((c) => c.search)).toEqual(['?checked=false', '?checked=false'])
     expect(calls.find((c) => c.path === '/v1/places/2')?.body).toEqual({
       brand_id: 9,
       name: { en: 'Shwe Ba' },

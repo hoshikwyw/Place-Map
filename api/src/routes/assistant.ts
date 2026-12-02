@@ -198,6 +198,22 @@ assistant.get('/', async (c) => {
     limit,
   }
 
+  /**
+   * The words that named something the directory does not have, for an editor
+   * to look at. Not when "open now" was asked - the hour may be all that is
+   * missing - and not for words beside a category: the "wifi" of "cafe with
+   * wifi" describes a place, it does not name one.
+   */
+  const missedWords = async () => {
+    if (intent.openNow || category || intent.keywords.length === 0) return
+    // Nothing near here is not nothing at all: look everywhere before saying so.
+    if (intent.nearMe) {
+      const anywhere = await findPlaces(c.env, lang, { ...filters, keywords: intent.keywords, radiusKm: null, limit: 1 }).catch(() => null)
+      if (anywhere === null || anywhere.length > 0) return
+    }
+    recordMiss(c, intent.keywords.join(' '), 'assistant')
+  }
+
   let places = await findPlaces(c.env, lang, filters)
 
   // Leftover words are the least reliable part of a message ("cafe with wifi
@@ -205,6 +221,7 @@ assistant.get('/', async (c) => {
   let droppedKeywords: string[] = []
   const understoodMore = intent.categoryId !== null || intent.nearMe || intent.openNow
   if (!places.length && filters.keywords.length && understoodMore) {
+    await missedWords()
     droppedKeywords = filters.keywords
     filters.keywords = []
     places = await findPlaces(c.env, lang, filters)
@@ -218,10 +235,11 @@ assistant.get('/', async (c) => {
   }
 
   if (!places.length) {
-    // Still nothing, even widened and with stray words dropped: worth an
-    // editor's look. Not when "open now" was asked - then the hour may be
-    // all that is missing.
-    if (!intent.openNow) recordMiss(c, q, 'assistant')
+    // Still nothing, even widened and with stray words dropped. A whole kind
+    // of place missing is recorded as it was asked; bare words here, unless
+    // they were already dropped above. "Near me" alone names nothing.
+    if (category && !intent.openNow) recordMiss(c, q, 'assistant')
+    else if (droppedKeywords.length === 0) await missedWords()
     return respond('none', [], { widenedToKm })
   }
 

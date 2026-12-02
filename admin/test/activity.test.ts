@@ -195,6 +195,22 @@ describe('undo', () => {
     expect(isUndo).toMatchObject({ undone: false, isUndo: true })
   })
 
+  it('keeps the undo of a photo reorder apart from the reorder, so it can be redone', () => {
+    const photo = { table_name: 'place_images', after: { sort_order: 10 } } as const
+    const groups = groupActivity([
+      row({ ...photo, at: 'c', undo_of: 50 }),
+      row({ ...photo, at: 'c', undo_of: 50 }),
+      row({ ...photo, at: 'b', undone: true }),
+      row({ ...photo, at: 'a' }),
+    ])
+    expect(groups.map(({ isUndo, undone, rows }) => [isUndo, undone, rows.length])).toEqual([
+      [true, false, 2],
+      [false, true, 2],
+    ])
+    // Told apart from a deletion or an edit all the same.
+    expect(describeGroup(groups[0]!, lookup).sentence).toBe('Reordered the photos of {}')
+  })
+
   it('asks first only when undoing deletes something', () => {
     const ask = (partial: Partial<ActivityRow>) => {
       const [group] = groupActivity([row(partial)])

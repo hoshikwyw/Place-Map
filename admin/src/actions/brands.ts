@@ -247,13 +247,13 @@ export async function makeBrandFromGroup(placeIds: number[], _state: ActionState
   const linked: typeof places = []
   for (const { place, split } of changes) {
     try {
-      await api.updatePlace(place.id, { brand_id: brand.id, ...split })
+      await api.updatePlace(place.id, { brand_id: brand.id, ...split }, { checked: false })
       linked.push(place)
     } catch (error) {
       // Put back what was done, then the brand itself.
       const undone = await Promise.allSettled([
         ...linked.map((done) =>
-          api.updatePlace(done.id, { brand_id: done.brand_id ?? null, name: done.name, branch: done.branch ?? null }),
+          api.updatePlace(done.id, { brand_id: done.brand_id ?? null, name: done.name, branch: done.branch ?? null }, { checked: false }),
         ),
       ])
       const clean = undone.every((result) => result.status === 'fulfilled')

@@ -556,9 +556,13 @@ const paths = {
       tags: ['Admin: places'],
       operationId: 'updatePlace',
       summary: 'Update a place',
-      description: 'Send only the fields to change. An empty body is a 400.',
+      description:
+        'Send only the fields to change. An empty body is a 400. Also marks the place as checked (`checked_at`), unless `checked=false`.',
       security: ADMIN,
-      parameters: [p('PlaceId')],
+      parameters: [
+        p('PlaceId'),
+        { name: 'checked', in: 'query', required: false, description: '`false` leaves `checked_at` alone: for a change made without anyone looking the place over.', schema: { type: 'boolean', default: true } },
+      ],
       requestBody: requestBody('UpdatePlace', { phone: '+959123456789' }),
       responses: { '200': json('Updated row.', itemOf(ref('PlaceRow'))), ...errors('400', '401', '404') },
     },
@@ -1042,7 +1046,7 @@ const paths = {
       operationId: 'adminActivity',
       summary: 'What was changed, newest first',
       description:
-        'One entry per changed row, recorded by the database itself: inserts, updates (only the columns that changed, before and after) and deletes (the whole row as it was) of places, brands, categories, amenities, photos, and the publishing, marking or deleting of reviews and suggestions. Entries of one write share `at`. A page never ends inside one write; pass its `next` as `before` for the page after.',
+        'One entry per changed row, recorded by the database itself: inserts, updates (only the columns that changed, before and after) and deletes (the whole row as it was) of places, brands, categories, amenities, photos, and the publishing, marking or deleting of reviews and suggestions. Entries of one write share `at`. A write is always given whole, with its rows in other tables, even when `table` or `limit` matched only part of it - so a page can be longer than `limit`. Pass its `next` as `before` for the page after.',
       security: ADMIN,
       parameters: [
         { name: 'place_id', in: 'query', required: false, description: 'One place’s history: the place, its photos, reviews and suggestions.', schema: { type: 'integer' } },

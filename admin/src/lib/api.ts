@@ -293,8 +293,9 @@ export const deleteAmenity = (id: number) =>
 export const createPlace = (body: unknown) =>
   request<PlaceRow>('/v1/places', { method: 'POST', body: JSON.stringify(body) })
 
-export const updatePlace = (id: number, body: unknown) =>
-  request<PlaceRow>(`/v1/places/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
+/** `checked: false` for a change nobody looked the place over for: it stays on "To check". */
+export const updatePlace = (id: number, body: unknown, { checked = true } = {}) =>
+  request<PlaceRow>(`/v1/places/${id}${checked ? '' : '?checked=false'}`, { method: 'PATCH', body: JSON.stringify(body) })
 
 /** One change to many places (PATCH /v1/places): the bulk bar on the places list. */
 export const bulkUpdatePlaces = (

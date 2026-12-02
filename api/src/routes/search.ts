@@ -93,9 +93,9 @@ search.get('/', async (c) => {
   const { meta } = paginate(page, limit, count ?? 0)
 
   // Nothing at all for these words: a place to add, perhaps. Only a plain
-  // search counts - with a price or an amenity ticked, the filters may be what
-  // left nothing, and later pages are empty by design.
-  if (page === 1 && rows.length === 0 && !filters.price?.length && !filters.amenities?.length) {
+  // search counts - inside one category, or with a price or an amenity ticked,
+  // the narrowing may be what left nothing, and later pages are empty by design.
+  if (page === 1 && rows.length === 0 && !category && !filters.price?.length && !filters.amenities?.length) {
     recordMiss(c, q, 'search')
   }
 
