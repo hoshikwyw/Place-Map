@@ -189,7 +189,7 @@ export const BULK_PLACES_MAX = 100
  * One change applied to several places at once - the dashboard's bulk bar.
  *
  * Only the fields that mean the same thing for every place picked: shown or
- * hidden, which category, which brand. Anything that is a place's own (its
+ * hidden, which category, which brand, closed for now. Anything that is a place's own (its
  * name, address, hours) is edited one at a time. Clearing the brand clears
  * the branch name too, as the single-place form does.
  */
@@ -204,6 +204,8 @@ export const BulkUpdatePlacesSchema = z.object({
       is_active: z.boolean().optional(),
       category_id: z.number().int().positive().optional(),
       brand_id: z.number().int().positive().nullable().optional(),
+      /** Closed for now, all until the same day with the same note; null reopens them. */
+      closure: WriteClosureSchema.nullable().optional(),
       /** An editor looked at them and they are right: sets checked_at to now. */
       checked: z.literal(true).optional(),
     })

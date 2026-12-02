@@ -3,6 +3,7 @@
 import { createContext, useActionState, useContext, useEffect, useState, type ReactNode } from 'react'
 import { useFormStatus } from 'react-dom'
 import type { ActionState } from '@/actions/auth'
+import { keepTyped } from '@/lib/keep-typed'
 import { confirmFirst, type Confirm } from './confirm'
 import { Button } from './ui'
 
@@ -88,7 +89,7 @@ export function BulkSelect({
           <div aria-hidden className="h-28" />
 
           <form
-            action={formAction}
+            {...keepTyped(formAction)}
             aria-label={`Change the ticked ${noun}s`}
             className="fixed inset-x-3 bottom-3 z-40 mx-auto max-w-5xl rounded-[var(--brand-radius-lg,20px)] border border-[var(--color-line)] bg-[var(--color-surface)] p-3 shadow-[0_12px_40px_-12px_rgb(0_0_0/0.35)]"
           >

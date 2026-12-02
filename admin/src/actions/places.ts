@@ -2,8 +2,8 @@
 
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { CreatePlaceSchema, UpdatePlaceSchema, dateIn, type SimilarPlace } from '@place-map/shared'
-import { TIME_ZONE } from '@/lib/activity'
+import { CreatePlaceSchema, UpdatePlaceSchema, WriteClosureSchema, dateIn, type SimilarPlace } from '@place-map/shared'
+import { TIME_ZONE, dateText } from '@/lib/activity'
 import * as api from '@/lib/api'
 import { requireSession } from '@/lib/auth'
 import {
@@ -54,13 +54,15 @@ function fields(form: FormData) {
 }
 
 /** Closed for now, when ticked; null otherwise, which also clears one that is over. */
-function closure(form: FormData) {
-  if (!checkbox(form, 'closed')) return null
+const closure = (form: FormData) => (checkbox(form, 'closed') ? closureFields(form) : null)
+
+/** The date and note, from a place's form or the bulk bar. */
+function closureFields(form: FormData) {
   const reopens = text(form, 'closure_reopens')
   // Today counts as open, so this would close nothing - most likely a typo in
   // the year, and silently saving it as "open" would be the worst reading.
   if (reopens !== null && reopens <= dateIn(TIME_ZONE, new Date())) {
-    throw new ClosureError('“Reopens on” must be after today. To reopen it now, untick “Closed for now”.')
+    throw new ClosureError('“Reopens on” must be after today.')
   }
   return { reopens_on: reopens, note: localized(form, 'closure_note') }
 }
@@ -162,6 +164,22 @@ export async function bulkUpdatePlaces(_state: ActionState, form: FormData): Pro
   if (op === 'checked') {
     changes = { checked: true }
     done = (count) => `Marked ${places(count)} checked`
+  } else if (op === 'reopen') {
+    changes = { closure: null }
+    done = (count) => `Reopened ${places(count)}`
+  } else if (op === 'close') {
+    let until
+    try {
+      until = closureFields(form)
+    } catch (error) {
+      if (error instanceof ClosureError) return fail(error.message)
+      throw error
+    }
+    const parsed = validate(WriteClosureSchema, until)
+    if (parsed.error) return fail(parsed.error)
+    changes = { closure: parsed.data }
+    const day = until.reopens_on
+    done = (count) => `Closed ${places(count)} ${day ? `until ${dateText(day)}` : 'for now'}`
   } else if (op === 'hide' || op === 'show') {
     changes = { is_active: op === 'show' }
     done = (count) => `${op === 'show' ? 'Showed' : 'Hid'} ${places(count)}`

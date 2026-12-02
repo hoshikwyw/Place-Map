@@ -7,6 +7,7 @@ import { LOCALES } from '@/lib/form'
 import { languageName } from '@/lib/languages'
 import { bulkUpdatePlaces } from '@/actions/places'
 import { BarButton, BarDivider, BulkItem, BulkSelect } from '@/components/bulk-select'
+import { BulkClose } from '@/components/bulk-close'
 import { Rating } from '@/components/rating'
 import { CardGrid, RecordCard } from '@/components/record-card'
 import { Select } from '@/components/select'
@@ -218,6 +219,7 @@ export default async function PlacesPage({
               <BarButton op="hide">Hide</BarButton>
               <BarButton op="show">Show</BarButton>
               <BarButton op="checked">Mark checked</BarButton>
+              <BulkClose locales={LOCALES} />
               <BarDivider />
               <span className="flex items-center gap-2">
                 <Select

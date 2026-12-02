@@ -812,6 +812,8 @@ catalogWrites({
 
 // -------------------------------------------------------------------- places
 
+const NEEDS_0017 = 'Places cannot be closed for now yet: run db/migrations/0017_closure.sql first'
+
 /**
  * Writes a place on a database that may not have the newest columns yet: an
  * API deployed before its migration has run must still save places. PostgREST
@@ -828,7 +830,7 @@ async function writePlace<R extends { error: { code?: string; message: string } 
 
   const column = /'(\w+)' column/.exec(result.error.message)?.[1]
   if (column === 'closure' && row.closure) {
-    throw badRequest('Places cannot be closed for now yet: run db/migrations/0017_closure.sql first')
+    throw badRequest(NEEDS_0017)
   }
   if ((column !== 'closure' && column !== 'checked_at') || !(column in row)) return result
   const { [column]: _dropped, ...rest } = row
@@ -910,6 +912,7 @@ writes.patch('/places', async (c) => {
   if (checked) update.checked_at = new Date().toISOString()
 
   const { data, error } = await db(c.env).from('places').update(update).in('id', ids).select('id')
+  if (error?.code === 'PGRST204' && 'closure' in update) throw badRequest(NEEDS_0017)
   if (error) throw fromPostgres(error, 'update places')
 
   const updated = (data ?? []).map((row) => Number(row.id))

@@ -694,7 +694,7 @@ const paths = {
       operationId: 'bulkUpdatePlaces',
       summary: 'Apply one change to many places',
       description:
-        'Show or hide, move to a category, set or clear the brand, or mark as checked (`checked: true`, which sets `checked_at`), for up to 100 places in one write. Clearing the brand clears the branch name too. Ids that match no place are reported as missing, not refused.',
+        'Show or hide, move to a category, set or clear the brand, close for now or reopen (`closure`, null to reopen), or mark as checked (`checked: true`, which sets `checked_at`), for up to 100 places in one write. Clearing the brand clears the branch name too. Ids that match no place are reported as missing, not refused.',
       security: ADMIN,
       requestBody: requestBody('BulkUpdatePlaces', { ids: [4, 7, 12], changes: { is_active: false } }),
       responses: {

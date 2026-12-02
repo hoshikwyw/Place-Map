@@ -300,7 +300,7 @@ export const updatePlace = (id: number, body: unknown, { checked = true } = {}) 
 /** One change to many places (PATCH /v1/places): the bulk bar on the places list. */
 export const bulkUpdatePlaces = (
   ids: number[],
-  changes: { is_active?: boolean; category_id?: number; brand_id?: number | null; checked?: true },
+  changes: { is_active?: boolean; category_id?: number; brand_id?: number | null; checked?: true; closure?: WriteClosure | null },
 ) =>
   request<{ updated: number[]; missing: number[] }>('/v1/places', {
     method: 'PATCH',

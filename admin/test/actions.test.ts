@@ -341,6 +341,26 @@ describe('the bulk bar on the places list', () => {
     expect(toast()).toMatchObject({ type: 'success', title: 'Marked 2 places checked' })
   })
 
+  it('closes every ticked place until one day with one note, and reopens them', async () => {
+    await bulk({ op: 'close', closure_reopens: '2999-04-18', 'closure_note.en': 'Thingyan' })
+    expect(sent[0]!.body).toEqual({ ids: [4, 7], changes: { closure: { reopens_on: '2999-04-18', note: { en: 'Thingyan' } } } })
+    expect(toast()).toMatchObject({ title: 'Closed 2 places until 18 Apr 2999' })
+
+    await bulk({ op: 'close', closure_reopens: '' })
+    expect(toast()).toMatchObject({ title: 'Closed 2 places for now' })
+
+    // Whatever was typed beside it, Reopen only reopens.
+    await bulk({ op: 'reopen', closure_reopens: '2999-04-18' })
+    expect(sent[2]!.body).toEqual({ ids: [4, 7], changes: { closure: null } })
+    expect(toast()).toMatchObject({ title: 'Reopened 2 places' })
+  })
+
+  it('closes nothing for a day that has come, or a note too long', async () => {
+    expect((await bulk({ op: 'close', closure_reopens: '2020-04-18' })).error).toContain('must be after today')
+    expect((await bulk({ op: 'close', 'closure_note.en': 'x'.repeat(201) })).error).toContain('200')
+    expect(sent).toHaveLength(0)
+  })
+
   it('takes "No brand" as clearing the brand', async () => {
     await bulk({ op: 'brand', brand_id: 'none' })
     expect(sent[0]!.body).toEqual({ ids: [4, 7], changes: { brand_id: null } })

@@ -260,6 +260,11 @@ export function describe(group: ActivityGroup, lookup: Lookup): Described {
         if (shown === false) return { ...base, sentence: `Hid ${what}`, tone: 'remove' }
         if (shown === true) return { ...base, sentence: `Showed ${what}`, tone: 'add' }
       }
+      if (group.table === 'places' && onlyChanged(keys, 'closure')) {
+        const to = sameAfter(group, 'closure') as { reopens_on?: string | null } | null | undefined
+        if (to === null) return { ...base, sentence: `Reopened ${what}`, tone: 'add', changes }
+        if (to) return { ...base, sentence: `Closed ${what} ${to.reopens_on ? `until ${dateText(to.reopens_on)}` : 'for now'}`, tone: 'remove', changes }
+      }
       if (group.table === 'places' && onlyChanged(keys, 'category_id')) {
         const to = sameAfter(group, 'category_id')
         if (typeof to === 'number') return { ...base, sentence: `Moved ${what} to ${lookup.categories.get(to) ?? `category #${to}`}` }
@@ -349,13 +354,17 @@ function hoursText(value: unknown): string {
     .join(' · ')
 }
 
+/** A stored date, "2027-04-18", as "18 Apr 2027". */
+export const dateText = (date: string): string =>
+  new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(date))
+
 /** "until 18 Apr 2027: Closed for Thingyan" */
 function closureText(value: unknown): string {
   if (!value || typeof value !== 'object') return EMPTY
   const { reopens_on: reopens, note } = value as { reopens_on?: unknown; note?: Record<string, string> | null }
   const until =
     typeof reopens === 'string'
-      ? `until ${new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(reopens))}`
+      ? `until ${dateText(reopens)}`
       : 'no reopening date'
   const why = Object.values(note ?? {}).join(' / ')
   return why ? `${until}: ${why}` : until

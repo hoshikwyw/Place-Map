@@ -191,6 +191,22 @@ describe('over HTTP', () => {
     expect(writes().map((write) => write.body!.closure)).toEqual([closure, null])
   })
 
+  it('closes and reopens many at once, counting none as checked', async () => {
+    const closure = { reopens_on: '2027-04-18', note: { en: 'Thingyan' } }
+    expect((await call('PATCH', '/v1/places', { ids: [4, 5], changes: { closure } })).status).toBe(200)
+    expect((await call('PATCH', '/v1/places', { ids: [4, 5], changes: { closure: null } })).status).toBe(200)
+    expect(writes().map((write) => write.body)).toEqual([{ closure }, { closure: null }])
+    expect(writes()[0]!.path).toContain('id=in.(4,5)')
+    expect((await call('PATCH', '/v1/places', { ids: [4], changes: { closure: { reopens_on: '2027-02-31' } } })).status).toBe(400)
+  })
+
+  it('says which migration is missing when closing many', async () => {
+    unknownColumns = ['closure']
+    const response = await call('PATCH', '/v1/places', { ids: [4], changes: { closure: { reopens_on: null, note: null } } })
+    expect(response.status).toBe(400)
+    expect(await response.text()).toContain('0017_closure.sql')
+  })
+
   it('leaves the closure alone when a save does not mention it', async () => {
     await call('PATCH', '/v1/places/4', { phone: '09-1' })
     expect(writes()[0]!.body).not.toHaveProperty('closure')

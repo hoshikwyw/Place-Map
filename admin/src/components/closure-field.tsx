@@ -6,6 +6,18 @@ import { TIME_ZONE } from '@/lib/activity'
 import { LocalizedField } from './form-parts'
 import { Field, Input } from './ui'
 
+/** When it reopens and why. Also in the places list's bulk bar, for many at once. */
+export function ClosureFields({ locales, closure }: { locales: string[]; closure?: WriteClosure | null }) {
+  return (
+    <>
+      <Field label="Reopens on" hint="The first day open again: from then it shows as open by itself. Blank if not known yet.">
+        <Input name="closure_reopens" type="date" defaultValue={closure?.reopens_on ?? ''} className="max-w-56" />
+      </Field>
+      <LocalizedField name="closure_note" label="Note for visitors" locales={locales} values={closure?.note} />
+    </>
+  )
+}
+
 /**
  * "Closed for now": a tick, then when it reopens and why - both optional.
  *
@@ -32,10 +44,7 @@ export function ClosureField({ locales, closure }: { locales: string[]; closure?
       {/* Hidden, not removed: unticking by mistake and ticking again keeps
           what was typed. The server ignores these without the tick. */}
       <div className={closed ? 'space-y-5' : 'hidden'}>
-        <Field label="Reopens on" hint="The first day it is open again: from then it shows as open by itself. Blank if not known yet.">
-          <Input name="closure_reopens" type="date" defaultValue={active?.reopens_on ?? ''} className="max-w-56" />
-        </Field>
-        <LocalizedField name="closure_note" label="Note for visitors" locales={locales} values={active?.note} />
+        <ClosureFields locales={locales} closure={active} />
       </div>
     </div>
   )

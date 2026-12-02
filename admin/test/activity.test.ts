@@ -195,6 +195,13 @@ describe('undo', () => {
     expect(isUndo).toMatchObject({ undone: false, isUndo: true })
   })
 
+  it('says closed and reopened, for one place or many', () => {
+    const closure = { reopens_on: '2027-04-18', note: { en: 'Thingyan' } }
+    expect(one([row({ after: { closure } }), row({ row_id: 5, after: { closure } })]).sentence).toBe('Closed 2 places until 18 Apr 2027')
+    expect(one([row({ after: { closure: { reopens_on: null, note: null } } })]).sentence).toBe('Closed {} for now')
+    expect(one([row({ before: { closure }, after: { closure: null } })]).sentence).toBe('Reopened {}')
+  })
+
   it('keeps the undo of a photo reorder apart from the reorder, so it can be redone', () => {
     const photo = { table_name: 'place_images', after: { sort_order: 10 } } as const
     const groups = groupActivity([
