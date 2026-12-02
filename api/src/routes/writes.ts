@@ -21,6 +21,8 @@ import {
 } from '@place-map/shared'
 import { ACTIVITY_PAGE_MAX, ACTIVITY_TABLES, UndoActivitySchema } from '@place-map/shared'
 import { DismissSearchMissesSchema, SEARCH_MISSES_MAX, type SearchMiss, type SearchMissList } from '@place-map/shared'
+import { SIMILAR_MAX, type SimilarPlace } from '@place-map/shared'
+import { findSimilar, type Candidate, type Probe } from '../lib/similar.js'
 import type { ActivityPage, ActivityRow, ActivityTable, SuggestionStatus } from '@place-map/shared'
 import { db } from '../db.js'
 import { requireApiKey } from '../lib/auth.js'
@@ -607,6 +609,47 @@ writes.post('/search-misses/dismiss', async (c) => {
   if (error) throw fromPostgres(error, 'dismiss search misses')
   noStore(c)
   return c.json({ data: { dismissed: data?.length ?? 0 } })
+})
+
+// GET /v1/admin/places/similar?name=Shwe Ba&name=ရွှေဘ&lat=16.8&lng=96.15
+//     &brand_id=7&branch=Junction City&exclude=12
+//
+// Places that may be the one being entered: the same or a similar name (in
+// any language), the same branch of the same brand, or a pin within a few
+// metres. Hidden places too - a hidden duplicate is still a duplicate. Before
+// /admin/places/:id, which would otherwise read "similar" as an id.
+writes.get('/admin/places/similar', async (c) => {
+  const number = (value: string | undefined) => {
+    if (value === undefined || value.trim() === '') return null
+    const parsed = Number(value)
+    if (!Number.isFinite(parsed)) throw badRequest('lat, lng, brand_id and exclude must be numbers')
+    return parsed
+  }
+  const lat = number(c.req.query('lat'))
+  const lng = number(c.req.query('lng'))
+  const probe: Probe = {
+    names: (c.req.queries('name') ?? []).map((name) => name.slice(0, 200)),
+    branches: (c.req.queries('branch') ?? []).map((branch) => branch.slice(0, 200)),
+    brandId: number(c.req.query('brand_id')),
+    // Half a point is no point.
+    lat: lat !== null && lng !== null ? lat : null,
+    lng: lat !== null && lng !== null ? lng : null,
+    exclude: number(c.req.query('exclude')),
+  }
+
+  noStore(c)
+  if (probe.names.every((name) => !name.trim()) && probe.lat === null) {
+    return c.json({ data: [] as SimilarPlace[] })
+  }
+
+  const { data, error } = await db(c.env)
+    .from('places')
+    .select('id, slug, name, branch, brand_id, lat, lng, is_active')
+    .order('id', { ascending: true })
+    .range(0, 4999)
+  if (error) throw fromPostgres(error, 'find similar places')
+
+  return c.json({ data: findSimilar(probe, (data ?? []) as Candidate[], SIMILAR_MAX) })
 })
 
 writes.get('/admin/places/:id', async (c) => {

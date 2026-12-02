@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useFormStatus } from 'react-dom'
 import { toast } from '@yusufceng1z/ding-react'
 import { resolveMapLink } from '@/actions/map-link'
@@ -131,6 +131,13 @@ export function CoordinateFields({ lat, lng }: { lat?: number | null; lng?: numb
   const [link, setLink] = useState('')
   const [status, setStatus] = useState<{ tone: 'ok' | 'bad'; message: string } | null>(null)
   const [looking, setLooking] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+
+  // A pin filled from a map link changes these without a keystroke, which
+  // the form's listeners (the duplicate check) would never hear. Say so.
+  useEffect(() => {
+    root.current?.dispatchEvent(new Event('coordinates', { bubbles: true }))
+  }, [latitude, longitude])
 
   /** The line under the field, and a toast like every other action. */
   function report(next: { tone: 'ok' | 'bad'; message: string }) {
@@ -175,7 +182,7 @@ export function CoordinateFields({ lat, lng }: { lat?: number | null; lng?: numb
   }
 
   return (
-    <div className="space-y-3">
+    <div ref={root} className="space-y-3">
       <Field
         label="Map link"
         hint="Paste a Google Maps link and the coordinates below fill in. Not saved - only the point is."

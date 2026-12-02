@@ -500,3 +500,50 @@ describe('searches that found nothing', () => {
     expect(toast()).toMatchObject({ type: 'error' })
   })
 })
+
+describe('the place form’s duplicate check', () => {
+  let sent: string[] = []
+  let answer: Response
+
+  beforeEach(async () => {
+    const { signIn } = await import('@/actions/auth')
+    const login = new FormData()
+    login.set('password', 'correct-horse-battery-staple')
+    await signIn({}, login).catch(() => {})
+
+    sent = []
+    answer = Response.json({ data: [{ id: 4, slug: 'tea-house', reasons: ['same_name'] }] })
+    vi.stubGlobal('fetch', async (input: string) => {
+      sent.push(decodeURIComponent(String(input)))
+      return answer
+    })
+  })
+
+  it('asks with every name, the branch, brand and pin, and leaves out the place itself', async () => {
+    const { checkDuplicates } = await import('@/actions/places')
+    const found = await checkDuplicates({
+      names: ['Tea House', 'လက်ဖက်ရည်'],
+      branches: ['Junction'],
+      brandId: 7,
+      lat: 16.8,
+      lng: 96.15,
+      exclude: 4,
+    })
+    expect(found).toEqual([{ id: 4, slug: 'tea-house', reasons: ['same_name'] }])
+    expect(sent).toEqual([
+      'https://api.test/v1/admin/places/similar?name=Tea+House&name=လက်ဖက်ရည်&branch=Junction&brand_id=7&lat=16.8&lng=96.15&exclude=4',
+    ])
+  })
+
+  it('drops what a browser should not have sent', async () => {
+    const { checkDuplicates } = await import('@/actions/places')
+    await checkDuplicates({ names: ['x', 3, 'y'.repeat(500)], branches: 'no', brandId: 'NaN', lat: Infinity, lng: 1, exclude: null } as never)
+    expect(sent[0]).toBe(`https://api.test/v1/admin/places/similar?name=x&name=${'y'.repeat(200)}`)
+  })
+
+  it('says nothing when the check cannot be made', async () => {
+    answer = Response.json({ error: { message: 'Not found' } }, { status: 404 })
+    const { checkDuplicates } = await import('@/actions/places')
+    expect(await checkDuplicates({ names: ['x'], branches: [], brandId: null, lat: null, lng: null, exclude: null })).toEqual([])
+  })
+})

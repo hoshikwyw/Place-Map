@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { CreatePlaceSchema, UpdatePlaceSchema } from '@place-map/shared'
+import { CreatePlaceSchema, UpdatePlaceSchema, type SimilarPlace } from '@place-map/shared'
 import * as api from '@/lib/api'
 import { requireSession } from '@/lib/auth'
 import {
@@ -193,4 +193,28 @@ export async function bulkUpdatePlaces(_state: ActionState, form: FormData): Pro
 /** A catalog row's name for a message: the first language that has one. */
 function nameOf(name: Record<string, string>, fallback: string) {
   return name.en ?? Object.values(name)[0] ?? fallback
+}
+
+/**
+ * The place form's "Already here?": asked as the name, branch or pin changes.
+ * Only a hint - when the check cannot be made (an older API, a blip) the form
+ * says nothing rather than show an error about something it did not ask for.
+ */
+export async function checkDuplicates(probe: api.SimilarProbe): Promise<SimilarPlace[]> {
+  await requireSession()
+  const clean = (list: unknown) =>
+    (Array.isArray(list) ? list : []).filter((item): item is string => typeof item === 'string').map((item) => item.slice(0, 200)).slice(0, 10)
+  const finite = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : null)
+  try {
+    return await api.findSimilarPlaces({
+      names: clean(probe?.names),
+      branches: clean(probe?.branches),
+      brandId: finite(probe?.brandId),
+      lat: finite(probe?.lat),
+      lng: finite(probe?.lng),
+      exclude: finite(probe?.exclude),
+    })
+  } catch {
+    return []
+  }
 }

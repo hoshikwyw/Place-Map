@@ -6,6 +6,7 @@ import type {
   PlaceLink,
   ReviewRow,
   SearchMissList,
+  SimilarPlace,
   SuggestionRow,
   SuggestionStatus,
 } from '@place-map/shared'
@@ -394,3 +395,27 @@ export const dismissSearchMisses = (terms: string[], ignore = false) =>
     method: 'POST',
     body: JSON.stringify({ terms, ignore }),
   })
+
+/** What the place form has typed so far, for the duplicate check. */
+export interface SimilarProbe {
+  names: string[]
+  branches: string[]
+  brandId: number | null
+  lat: number | null
+  lng: number | null
+  exclude: number | null
+}
+
+/** Places that may be the one being entered - "Already here?" on the form. */
+export const findSimilarPlaces = (probe: SimilarProbe) => {
+  const params = new URLSearchParams()
+  for (const name of probe.names) params.append('name', name)
+  for (const branch of probe.branches) params.append('branch', branch)
+  if (probe.brandId != null) params.set('brand_id', String(probe.brandId))
+  if (probe.lat != null && probe.lng != null) {
+    params.set('lat', String(probe.lat))
+    params.set('lng', String(probe.lng))
+  }
+  if (probe.exclude != null) params.set('exclude', String(probe.exclude))
+  return request<SimilarPlace[]>(`/v1/admin/places/similar?${params}`)
+}

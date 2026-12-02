@@ -37,6 +37,7 @@ import {
   UndoActivitySchema,
   DismissSearchMissesSchema,
   SEARCH_MISSES_MAX,
+  SIMILAR_MAX,
 } from '@place-map/shared'
 import type { Env } from './types.js'
 
@@ -1123,6 +1124,50 @@ const paths = {
       requestBody: requestBody('DismissSearchMisses', { terms: ['tea shop'], ignore: false }),
       responses: {
         '200': json('How many terms were taken off.', itemOf({ type: 'object', properties: { dismissed: { type: 'integer' } } })),
+        ...errors('400', '401'),
+      },
+    },
+  },
+
+  '/v1/admin/places/similar': {
+    get: {
+      tags: ['Admin: reads'],
+      operationId: 'adminSimilarPlaces',
+      summary: 'Places that may be the one being entered',
+      description:
+        'The dashboard’s duplicate check. A place matches on the same or a similar name in any language (case, punctuation and small typos forgiven), on the same branch name of the same brand, or on a pin within 30 m. Branches of one brand sharing a name do not match on that alone. Hidden places are included. Strongest first, at most ' +
+        SIMILAR_MAX +
+        '.',
+      security: ADMIN,
+      parameters: [
+        { name: 'name', in: 'query', required: false, description: 'A name being entered; repeat for each language.', schema: { type: 'array', items: { type: 'string' } }, style: 'form', explode: true },
+        { name: 'branch', in: 'query', required: false, description: 'A branch name being entered; repeat for each language.', schema: { type: 'array', items: { type: 'string' } }, style: 'form', explode: true },
+        { name: 'brand_id', in: 'query', required: false, schema: { type: 'integer' } },
+        { name: 'lat', in: 'query', required: false, schema: { type: 'number' } },
+        { name: 'lng', in: 'query', required: false, schema: { type: 'number' } },
+        { name: 'exclude', in: 'query', required: false, description: 'The place being edited.', schema: { type: 'integer' } },
+      ],
+      responses: {
+        '200': json('The likely duplicates.', {
+          type: 'object',
+          properties: {
+            data: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  id: { type: 'integer' },
+                  slug: { type: 'string' },
+                  name: { type: 'object' },
+                  branch: { type: 'object', nullable: true },
+                  is_active: { type: 'boolean' },
+                  distance_m: { type: 'integer', nullable: true },
+                  reasons: { type: 'array', items: { type: 'string', enum: ['same_name', 'similar_name', 'same_branch', 'nearby'] } },
+                },
+              },
+            },
+          },
+        }),
         ...errors('400', '401'),
       },
     },

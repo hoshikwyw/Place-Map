@@ -8,6 +8,7 @@ import { CoordinateFields, DeleteButton, LocalizedField, SubmitButton } from '@/
 import { OpeningHoursField } from '@/components/hours-field'
 import { LinksField } from '@/components/links-field'
 import { AmenitiesField } from '@/components/amenities-field'
+import { DuplicateCheck } from '@/components/duplicate-check'
 import { PriceField } from '@/components/price-field'
 import { Select } from '@/components/select'
 import { BackLink, Card, Checkbox, ErrorBanner, Field, FormSection, Input, PageHeader } from '@/components/ui'
@@ -217,6 +218,7 @@ export function PlaceForm({
           <div className="sticky bottom-0 z-10 -mx-6 -mb-6 flex flex-wrap items-center justify-end gap-3 rounded-b-[var(--brand-radius-lg)] border-t border-[var(--color-line)] bg-[var(--color-surface)]/90 px-6 py-4 backdrop-blur-md">
             <div className="mr-auto min-w-0">
               <ErrorBanner message={state.error} />
+              <DuplicateCheck exclude={editing ? place.id : null} primary={primary} />
             </div>
             <SubmitButton>{editing ? 'Save' : 'Create'}</SubmitButton>
           </div>
