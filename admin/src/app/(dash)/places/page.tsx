@@ -1,4 +1,6 @@
 import Link from 'next/link'
+import { activeClosure } from '@place-map/shared'
+import { TIME_ZONE } from '@/lib/activity'
 import { listBrands, listCategories, listPlaces } from '@/lib/api'
 import { imageUrl } from '@/lib/image-url'
 import { LOCALES } from '@/lib/form'
@@ -39,11 +41,12 @@ type Params = { q?: string; category?: string; page?: string; status?: string; m
  * `missing` takes the API's values: photo, map, hours, phone, address,
  * name:<locale>, and stale (not checked for STALE_DAYS).
  */
-function quickFilters(): { label: string; status?: 'hidden' | 'live'; missing?: string }[] {
+function quickFilters(): { label: string; status?: 'hidden' | 'live' | 'closed'; missing?: string }[] {
   return [
     // Live only, as the overview counts them: a hidden place is nobody's to visit.
     { label: 'To check', status: 'live', missing: 'stale' },
     { label: 'Hidden', status: 'hidden' },
+    { label: 'Closed for now', status: 'closed' },
     { label: 'No photo', missing: 'photo' },
     { label: 'No map pin', missing: 'map' },
     { label: 'No hours', missing: 'hours' },
@@ -55,8 +58,7 @@ function quickFilters(): { label: string; status?: 'hidden' | 'live'; missing?: 
 
 /** Only values the API knows: anything else in the URL is dropped, not sent on as a 400. */
 function readFilters(params: Params) {
-  const status: 'live' | 'hidden' | undefined =
-    params.status === 'hidden' || params.status === 'live' ? params.status : undefined
+  const status = (['live', 'hidden', 'closed'] as const).find((value) => value === params.status)
   const missing =
     ['photo', 'map', 'hours', 'phone', 'address', 'stale'].includes(params.missing ?? '') ||
     LOCALES.some((locale) => params.missing === `name:${locale}`)
@@ -200,7 +202,9 @@ export default async function PlacesPage({
               : activeQuick && activeQuick.missing
                 ? `Nothing left here - every place has it. 🎉`
                 : activeQuick
-                  ? 'No hidden places.'
+                  ? activeQuick.status === 'closed'
+                    ? 'No place is closed for now.'
+                    : 'No hidden places.'
                   : 'No places yet.'}
           </Empty>
         </Card>
@@ -274,6 +278,7 @@ export default async function PlacesPage({
                           </Badge>
                         ))}
                         {!place.is_active && <Badge tone="warn">hidden</Badge>}
+                        {activeClosure(place.closure, new Date(), TIME_ZONE) && <Badge tone="warn">closed for now</Badge>}
                         {place.lat == null && <Badge>no map</Badge>}
                         {!cover && <Badge>no photo</Badge>}
                       </>

@@ -1,5 +1,7 @@
 import {
+  activeClosure,
   branchTitle,
+  closureDay,
   groupHours,
   priceParts,
   resolveAmenities,
@@ -8,6 +10,7 @@ import {
   type Place,
   type PriceWords,
 } from '@place-map/shared'
+import { DEFAULT_TIME_ZONE } from '../lib/time-zone.js'
 import { BRANCH_BUTTONS } from './keyboards.js'
 import { escapeHtml } from './telegram.js'
 import { dayLabels, strings } from './strings.js'
@@ -102,12 +105,27 @@ export function formatAmenities(
   return `<b>${escapeHtml(t.amenities)}</b>\n${chips}`
 }
 
+/**
+ * "🚧 Temporarily closed · Reopens 18 Apr", and the editor's note under it.
+ * Null unless the place is closed for now at this moment.
+ */
+export function formatClosure(place: Place, lang: string, now: Date, timeZone: string): string | null {
+  const closure = activeClosure(place.closure, now, timeZone)
+  if (!closure) return null
+
+  const t = strings(lang)
+  const reopens = closure.reopens_on ? ` · ${t.reopens(closureDay(closure.reopens_on, lang, now))}` : ''
+  const line = `🚧 <b>${escapeHtml(t.closedForNow)}</b>${escapeHtml(reopens)}`
+  return closure.note ? `${line}\n${escapeHtml(closure.note)}` : line
+}
+
 /** Everything the screen can say, with the description at a given length. */
 function build(
   place: Place,
   lang: string,
   catalog: readonly Amenity[],
   descriptionMax: number,
+  timeZone: string,
 ): string {
   const t = strings(lang)
   const lines: string[] = []
@@ -125,6 +143,10 @@ function build(
   // costs is part of deciding whether to read the rest.
   const price = formatPrice(place, lang)
   if (price) lines.push(price)
+
+  // Before anything else there is to read: it decides the visit.
+  const closure = formatClosure(place, lang, new Date(), timeZone)
+  if (closure) lines.push('', closure)
 
   if (place.description && descriptionMax > 0) {
     lines.push('', escapeHtml(truncate(place.description, descriptionMax)))
@@ -179,13 +201,14 @@ export function formatPlace(
   lang: string,
   limit = CAPTION_LIMIT,
   catalog: readonly Amenity[] = [],
+  timeZone = DEFAULT_TIME_ZONE,
 ): string {
   for (const descriptionMax of DESCRIPTION_STEPS) {
-    const text = build(place, lang, catalog, descriptionMax)
+    const text = build(place, lang, catalog, descriptionMax, timeZone)
     if (text.length <= limit) return text
   }
 
   // No description left and still too long: a place with an enormous name or
   // address. Cutting is all that remains.
-  return truncate(build(place, lang, catalog, 0), limit)
+  return truncate(build(place, lang, catalog, 0, timeZone), limit)
 }

@@ -211,6 +211,10 @@ You should see 3 places across 3 categories.
   shape - the API flattens it to a string.
 - `opening_hours` is `{"mon": [["09:00","18:00"]], "sun": []}`. Empty array =
   closed. Nested arrays handle split shifts.
+- `closure` is "closed for now": `{"reopens_on": "2027-04-18", "note": {"en": "…"}}`,
+  or null. Nothing clears it on the day - every client compares the date, in the
+  places' time zone, through `activeClosure` in `packages/shared`. Ask that, not
+  whether the column is set.
 - `place_images` stores each image **twice as a reference**: `storage_path`
   (ImageKit, for web/native) and `telegram_file_id` (filled lazily on the bot's
   first send, so Telegram serves it free forever after).

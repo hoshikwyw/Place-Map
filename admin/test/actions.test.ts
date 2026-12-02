@@ -589,3 +589,47 @@ describe('"Still correct" on a place', () => {
     expect(toast()).toMatchObject({ type: 'error', title: 'Place 4 not found' })
   })
 })
+
+describe('"Closed for now" on the place form', () => {
+  let sent: Record<string, unknown>[] = []
+
+  /** Saves the form with these fields on top of the required ones; resolves to its error, if any. */
+  async function save(fields: Record<string, string>) {
+    const { signIn } = await import('@/actions/auth')
+    const login = new FormData()
+    login.set('password', 'correct-horse-battery-staple')
+    await signIn({}, login).catch(() => {})
+
+    sent = []
+    vi.stubGlobal('fetch', async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'PATCH') sent.push(JSON.parse(String(init.body)))
+      return Response.json({ data: { id: 1 } })
+    })
+    const form = new FormData()
+    for (const [key, value] of Object.entries({ category_id: '1', slug: 'a-place', 'name.en': 'A place', ...fields })) {
+      form.set(key, value)
+    }
+    const { updatePlace } = await import('@/actions/places')
+    return updatePlace(1, {}, form).then((state) => state.error, () => undefined)
+  }
+
+  it('sends the date and the note in the languages filled in', async () => {
+    expect(await save({ closed: 'on', closure_reopens: '2999-04-18', 'closure_note.en': ' Thingyan ', 'closure_note.my': '' })).toBeUndefined()
+    expect(sent[0]!.closure).toEqual({ reopens_on: '2999-04-18', note: { en: 'Thingyan' } })
+  })
+
+  it('needs neither', async () => {
+    await save({ closed: 'on', closure_reopens: '' })
+    expect(sent[0]!.closure).toEqual({ reopens_on: null, note: null })
+  })
+
+  it('reopens when unticked, whatever is left in the hidden boxes', async () => {
+    await save({ closure_reopens: '2999-04-18', 'closure_note.en': 'Thingyan' })
+    expect(sent[0]!.closure).toBeNull()
+  })
+
+  it('refuses a reopening day that has already come, rather than closing nothing', async () => {
+    expect(await save({ closed: 'on', closure_reopens: '2020-04-18' })).toContain('must be after today')
+    expect(sent).toEqual([])
+  })
+})

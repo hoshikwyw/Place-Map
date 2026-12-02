@@ -6,10 +6,12 @@ import { STALE_DAYS } from '@place-map/shared'
 import { createPlace, deletePlace, markChecked, updatePlace } from '@/actions/places'
 import { exactTime, when } from '@/lib/activity'
 import type { AmenityRow, BrandRow, CategoryRow, PlaceRow } from '@/lib/api'
+import { keepTyped } from '@/lib/keep-typed'
 import { CoordinateFields, DeleteButton, LocalizedField, PendingButton, SubmitButton } from '@/components/form-parts'
 import { OpeningHoursField } from '@/components/hours-field'
 import { LinksField } from '@/components/links-field'
 import { AmenitiesField } from '@/components/amenities-field'
+import { ClosureField } from '@/components/closure-field'
 import { DuplicateCheck } from '@/components/duplicate-check'
 import { PriceField } from '@/components/price-field'
 import { Select } from '@/components/select'
@@ -84,7 +86,7 @@ export function PlaceForm({
       {/* A plain surface, not <Card>: Card clips its overflow, and a clipped
           box stops the save bar below from sticking to the screen. */}
       <div className="surface">
-        <form action={action} className="space-y-6 p-6">
+        <form {...keepTyped(action)} className="space-y-6 p-6">
           <FormSection title="Basics">
             <LocalizedField
               name="name"
@@ -198,6 +200,13 @@ export function PlaceForm({
             <AmenitiesField catalog={amenities} amenities={values?.amenities} locale={locales[0] ?? 'en'} />
 
             <OpeningHoursField hours={values?.opening_hours} />
+          </FormSection>
+
+          <FormSection
+            title="Closed for now"
+            hint="For a holiday or a renovation. It stays listed, and the site, the app and the bot say it is closed."
+          >
+            <ClosureField locales={locales} closure={values?.closure} />
           </FormSection>
 
           <FormSection title="Visibility">

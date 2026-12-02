@@ -1,9 +1,10 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { WEEKDAYS, branchTitle, type Place } from '@place-map/shared'
+import { WEEKDAYS, activeClosure, branchTitle, type Place } from '@place-map/shared'
 import { Amenities } from '@/components/amenities'
 import { CategoryIcon } from '@/components/category-icon'
+import { ClosedNotice } from '@/components/closed-notice'
 import { Gallery } from '@/components/gallery'
 import { HoursTable } from '@/components/hours-table'
 import { OtherBranches } from '@/components/other-branches'
@@ -70,6 +71,8 @@ function StructuredData({ place, url, brandUrl }: { place: Place; url: string; b
     fri: 'Friday', sat: 'Saturday', sun: 'Sunday',
   }
 
+  const closed = activeClosure(place.closure, new Date(), config.timeZone) !== null
+
   const data = {
     '@context': 'https://schema.org',
     '@type': 'LocalBusiness',
@@ -100,8 +103,10 @@ function StructuredData({ place, url, brandUrl }: { place: Place; url: string; b
       place.rating !== null && place.rating_count > 0
         ? { '@type': 'AggregateRating', ratingValue: place.rating, reviewCount: place.rating_count }
         : undefined,
+    // Left out while it is closed for now: a search engine would otherwise
+    // keep telling people it is open this afternoon.
     openingHoursSpecification: WEEKDAYS.flatMap((day) =>
-      (place.opening_hours?.[day] ?? []).map(([opens, closes]) => ({
+      (closed ? [] : (place.opening_hours?.[day] ?? [])).map(([opens, closes]) => ({
         '@type': 'OpeningHoursSpecification',
         dayOfWeek: days[day],
         opens,
@@ -228,12 +233,20 @@ export default async function PlacePage({ params }: { params: Params }) {
             and the line wraps on a phone, which would strand the mark at the
             start of the second line. */}
         <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-          <OpenNow hours={place.opening_hours} timeZone={config.timeZone} locale={lang} />
+          <OpenNow hours={place.opening_hours} closure={place.closure} timeZone={config.timeZone} locale={lang} />
           {place.rating !== null && (
             <Rating rating={place.rating} count={place.rating_count} locale={lang} />
           )}
           <Price price={place.price} locale={lang} />
         </div>
+        {place.closure && (
+          <ClosedNotice
+            closure={place.closure}
+            initiallyClosed={activeClosure(place.closure, new Date(), config.timeZone) !== null}
+            timeZone={config.timeZone}
+            locale={lang}
+          />
+        )}
       </header>
 
       {/* On a phone the sidebar stacks below the description, the map and
@@ -331,7 +344,7 @@ export default async function PlacePage({ params }: { params: Params }) {
           {place.opening_hours && (
             <section className="border-t border-[var(--color-line)] pt-5">
               <h2 className="mb-2 text-sm font-bold">{text.hours}</h2>
-              <HoursTable hours={place.opening_hours} locale={lang} timeZone={config.timeZone} />
+              <HoursTable hours={place.opening_hours} closure={place.closure} locale={lang} timeZone={config.timeZone} />
             </section>
           )}
 

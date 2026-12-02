@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { WEEKDAYS, groupHours, type OpeningHours, type Weekday } from '@place-map/shared'
+import { WEEKDAYS, activeClosure, groupHours, type Closure, type OpeningHours, type Weekday } from '@place-map/shared'
 import { clockTime, dayLabel, t, type Locale } from '@/lib/i18n'
 
 /**
@@ -13,22 +13,32 @@ import { clockTime, dayLabel, t, type Locale } from '@/lib/i18n'
  * screen reader. Worked out in the browser after mount and in the place's
  * time zone, for the reasons OpenNow is: the page is cached, and the reader
  * may be in another zone - after midnight here it is already tomorrow there.
+ *
+ * While the place is closed for now no row is picked out: today's usual hours
+ * are exactly what does not apply.
  */
 export function HoursTable({
   hours,
+  closure,
   locale,
   timeZone,
 }: {
   hours: OpeningHours | null
+  closure: Closure | null
   locale: Locale
   timeZone: string
 }) {
   const [today, setToday] = useState<Weekday | null>(null)
 
   useEffect(() => {
-    const name = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone }).format(new Date()).toLowerCase()
+    const now = new Date()
+    if (activeClosure(closure, now, timeZone)) {
+      setToday(null)
+      return
+    }
+    const name = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone }).format(now).toLowerCase()
     setToday((WEEKDAYS as readonly string[]).includes(name) ? (name as Weekday) : null)
-  }, [timeZone])
+  }, [closure, timeZone])
 
   const groups = groupHours(hours)
   if (!groups) return null

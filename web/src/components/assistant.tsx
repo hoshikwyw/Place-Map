@@ -387,7 +387,7 @@ function PlaceRow({
             )}
           </p>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <OpenNow hours={place.opening_hours} timeZone={timeZone} locale={locale} variant="inline" />
+            <OpenNow hours={place.opening_hours} closure={place.closure} timeZone={timeZone} locale={locale} variant="inline" />
             <Rating rating={place.rating} count={place.rating_count} locale={locale} />
           </div>
         </div>

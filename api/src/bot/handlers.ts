@@ -8,6 +8,7 @@ import {
   fetchCategoryPlaces,
   fetchPlace,
 } from './api-client.js'
+import { placesTimeZone } from '../lib/time-zone.js'
 import { CAPTION_LIMIT, MESSAGE_LIMIT, formatPlace } from './format.js'
 import {
   ALL_CATEGORIES,
@@ -222,7 +223,7 @@ async function showPlace(
   if (!photo) {
     await render(bot, chatId, origin, {
       kind: 'text',
-      text: formatPlace(place, bot.lang, MESSAGE_LIMIT, catalog),
+      text: formatPlace(place, bot.lang, MESSAGE_LIMIT, catalog, placesTimeZone(bot.env)),
       markup,
     })
     return
@@ -231,7 +232,7 @@ async function showPlace(
   await render(bot, chatId, origin, {
     kind: 'photo',
     photo,
-    caption: formatPlace(place, bot.lang, CAPTION_LIMIT, catalog),
+    caption: formatPlace(place, bot.lang, CAPTION_LIMIT, catalog, placesTimeZone(bot.env)),
     markup,
   })
 }

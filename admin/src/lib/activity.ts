@@ -298,6 +298,7 @@ const LABELS: Record<string, string> = {
   website: 'Website',
   links: 'Links',
   opening_hours: 'Opening hours',
+  closure: 'Closed for now',
   category_id: 'Category',
   brand_id: 'Brand',
   is_active: 'Visible',
@@ -346,6 +347,18 @@ function hoursText(value: unknown): string {
     .join(' · ')
 }
 
+/** "until 18 Apr 2027: Closed for Thingyan" */
+function closureText(value: unknown): string {
+  if (!value || typeof value !== 'object') return EMPTY
+  const { reopens_on: reopens, note } = value as { reopens_on?: unknown; note?: Record<string, string> | null }
+  const until =
+    typeof reopens === 'string'
+      ? `until ${new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(reopens))}`
+      : 'no reopening date'
+  const why = Object.values(note ?? {}).join(' / ')
+  return why ? `${until}: ${why}` : until
+}
+
 /** One stored value, as a person would write it. */
 export function formatValue(key: string, value: unknown, lookup: Lookup): string {
   if (value === null || value === undefined || value === '') return EMPTY
@@ -364,6 +377,8 @@ export function formatValue(key: string, value: unknown, lookup: Lookup): string
       return '$'.repeat(Number(value)) || EMPTY
     case 'opening_hours':
       return clip(hoursText(value))
+    case 'closure':
+      return clip(closureText(value))
     case 'rating':
       return `${'★'.repeat(Number(value))}`
     case 'amenities':

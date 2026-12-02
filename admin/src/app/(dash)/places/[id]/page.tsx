@@ -27,7 +27,7 @@ async function findPlace(id: number): Promise<PlaceRow | null> {
  * A new branch, copied from an existing one: everything a branch usually
  * shares - category, name, brand, hours, price, amenities, the contact links -
  * and none of what makes it a different place: its slug, address, pin, phone,
- * branch name and rating. Photos are not copied; they are of the other place.
+ * branch name, rating, and being closed for now. Photos are not copied; they are of the other place.
  *
  * When the source is already a branch, its own description, website and links
  * are left out too: those are what made that branch different from its brand
@@ -49,6 +49,7 @@ function asTemplate(source: PlaceRow): PlaceRow {
     lat: null,
     lng: null,
     phone: null,
+    closure: null,
     rating: null,
     rating_count: 0,
     images: undefined,

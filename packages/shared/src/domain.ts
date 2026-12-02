@@ -269,6 +269,15 @@ export function branchTitle(place: { name: string; branch: string | null }): str
   return place.branch ? `${place.name} · ${place.branch}` : place.name
 }
 
+/** Closed for now, as read: the note in one language. May be over - see closure.ts. */
+export const ClosureSchema = z.object({
+  /** The first day it is open again, "2027-04-18". Null: not known yet. */
+  reopens_on: z.string().nullable(),
+  note: z.string().nullable(),
+})
+
+export type Closure = z.infer<typeof ClosureSchema>
+
 /**
  * Everything a place and a list row share. A branch's description, website and
  * links fall back to its brand's when its own are empty, so these are what to
@@ -292,6 +301,12 @@ const PlaceBaseSchema = z.object({
   /** Social profiles and anything else, in display order. */
   links: z.array(PlaceLinkSchema),
   opening_hours: OpeningHoursSchema.nullable(),
+  /**
+   * Set when it is shut for a while. Responses are cached, so this can outlive
+   * its own `reopens_on`: the place is closed only while that date is null or
+   * still to come, in the place's time zone.
+   */
+  closure: ClosureSchema.nullable(),
   /** Null when neither a level nor a range is known. */
   price: PriceSchema.nullable(),
   /** Slugs from the amenities catalog, in the order they were chosen. */

@@ -5,6 +5,7 @@ import {
   type Brand,
   type BrandRef,
   type Category,
+  type Closure,
   type Place,
   type PlaceImage,
   type PlaceLink,
@@ -95,6 +96,17 @@ function toLinks(value: unknown): PlaceLink[] {
 }
 
 /**
+ * "Closed for now", its note in the reader's language. Sent as stored, even
+ * when the reopening day has come: responses are cached, so whether it is over
+ * is for the client to ask at the moment it shows it (activeClosure).
+ */
+function toClosure(value: unknown, lang: string, fallback: string): Closure | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const { reopens_on: reopens, note } = value as Row
+  return { reopens_on: typeof reopens === 'string' ? reopens : null, note: pickText(note, lang, fallback) }
+}
+
+/**
  * How many live branches each brand has, keyed by brand id - see
  * lib/brands.ts, which counts them. A brand missing from the map counts as
  * one: the place being serialized is itself a live branch.
@@ -149,6 +161,7 @@ function base(env: Env, row: Row, lang: string, fallback: string, counts?: Branc
     website: (row.website as string | null) ?? (brand ? ((brand.website as string | null) ?? null) : null),
     links: links.length > 0 || !brand ? links : toLinks(brand.links),
     opening_hours: (row.opening_hours as Place['opening_hours']) ?? null,
+    closure: toClosure(row.closure, lang, fallback),
     price: toPrice(row),
     // Slugs into the amenities catalog, which is fetched separately - so this
     // cannot check them, and does not try. Anything that is not a usable slug

@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { distanceMeters, isOpenAt, type Amenity, type PlaceSummary } from '@place-map/shared'
+import { distanceMeters, placeOpenAt, type Amenity, type PlaceSummary } from '@place-map/shared'
 import { PlaceCard } from '@/components/place-card'
 import { PlaceFilters, useFilterUrl, type LiveFilters } from '@/components/place-filters'
 import { t, type Locale } from '@/lib/i18n'
@@ -54,7 +54,7 @@ export function BrowseResults({
 
     let result = places
     if (live.openNow) {
-      result = result.filter((place) => isOpenAt(place.opening_hours, now, timeZone)?.open)
+      result = result.filter((place) => placeOpenAt(place, now, timeZone)?.open)
     }
 
     if (live.near) {

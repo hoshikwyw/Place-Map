@@ -213,6 +213,11 @@ const PlaceRow = {
     phone: nullable('string'),
     website: nullable('string'),
     opening_hours: { type: ['object', 'null'], description: '`{"mon": [["09:00","18:00"]], "sun": []}`' },
+    closure: {
+      type: ['object', 'null'],
+      description:
+        'Closed for now: `{"reopens_on": "2027-04-18", "note": {"en": "Closed for Thingyan"}}`. Either may be null. Over, though still stored, once `reopens_on` has come.',
+    },
     links: {
       type: 'array',
       description: 'Social profiles and other links, in display order.',
@@ -977,7 +982,7 @@ const paths = {
       parameters: [
         { name: 'category_id', in: 'query', required: false, schema: { type: 'integer' } },
         { name: 'q', in: 'query', required: false, description: 'Search across every language.', schema: { type: 'string' } },
-        { name: 'status', in: 'query', required: false, description: 'Only live or only hidden places.', schema: { type: 'string', enum: ['live', 'hidden'] } },
+        { name: 'status', in: 'query', required: false, description: 'Only live, only hidden, or only places closed for now.', schema: { type: 'string', enum: ['live', 'hidden', 'closed'] } },
         {
           name: 'missing',
           in: 'query',

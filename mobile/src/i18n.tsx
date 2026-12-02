@@ -32,6 +32,8 @@ const en = {
   openNow: 'Open now',
   closesAt: (time: string) => `Closes ${time}`,
   closedNow: 'Closed now',
+  closedForNow: 'Temporarily closed',
+  reopens: (day: string) => `Reopens ${day}`,
   hours: 'Opening hours',
   closed: 'Closed',
   // Price. The same words as the website and the bot, so one place does not
@@ -83,6 +85,8 @@ const my: Dictionary = {
   openNow: 'ယခု ဖွင့်ထားသည်',
   closesAt: (time: string) => `${time} တွင် ပိတ်မည်`,
   closedNow: 'ယခု ပိတ်ထားသည်',
+  closedForNow: 'ယာယီပိတ်ထားသည်',
+  reopens: (day: string) => `${day}တွင် ပြန်ဖွင့်မည်`,
   hours: 'ဖွင့်ချိန်',
   closed: 'ပိတ်',
   price: 'ဈေးနှုန်း',

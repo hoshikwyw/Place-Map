@@ -385,7 +385,7 @@ writes.get('/admin/places', async (c) => {
     // The photos come along so the dashboard list can show a thumbnail; it
     // takes the first by sort_order, the same one the public card uses.
     let query = supabase.from('places').select(`*, ${GAP_EMBED}`, { count: 'exact' })
-    query = applyGapFilters(query, status, gap)
+    query = applyGapFilters(c.env, query, status, gap)
     if (categoryId) query = query.eq('category_id', Number(categoryId))
     if (brandId) query = query.eq('brand_id', Number(brandId))
     // Same generated column the public search uses, so the admin list and the
@@ -425,7 +425,7 @@ writes.get('/admin/stats', async (c) => {
   const places = (status?: PlaceStatus, gap?: PlaceGap, categoryId?: number) =>
     count(() => {
       let query = supabase.from('places').select(gap === 'photo' ? `id, ${GAP_EMBED}` : 'id', { count: 'exact', head: true })
-      query = applyGapFilters(query, status, gap)
+      query = applyGapFilters(c.env, query, status, gap)
       return categoryId === undefined ? query : query.eq('category_id', categoryId)
     })
 
@@ -798,10 +798,33 @@ catalogWrites({
 
 // -------------------------------------------------------------------- places
 
+/**
+ * Writes a place on a database that may not have the newest columns yet: an
+ * API deployed before its migration has run must still save places. PostgREST
+ * names the column it does not know (PGRST204); one that can wait - the
+ * checked date, a closure that is only being left empty - is dropped and the
+ * write tried again. Closing a place for real cannot be dropped quietly.
+ */
+async function writePlace<R extends { error: { code?: string; message: string } | null }>(
+  row: Record<string, unknown>,
+  write: (row: Record<string, unknown>) => PromiseLike<R>,
+): Promise<R> {
+  const result = await write(row)
+  if (result.error?.code !== 'PGRST204') return result
+
+  const column = /'(\w+)' column/.exec(result.error.message)?.[1]
+  if (column === 'closure' && row.closure) {
+    throw badRequest('Places cannot be closed for now yet: run db/migrations/0017_closure.sql first')
+  }
+  if ((column !== 'closure' && column !== 'checked_at') || !(column in row)) return result
+  const { [column]: _dropped, ...rest } = row
+  return writePlace(rest, write)
+}
+
 writes.post('/places', async (c) => {
   const body = await parseBody(c, CreatePlaceSchema)
 
-  const { data, error } = await db(c.env).from('places').insert(body).select().single()
+  const { data, error } = await writePlace(body, (row) => db(c.env).from('places').insert(row).select().single())
   if (error) throw fromPostgres(error, 'create place')
 
   await purgePlace(c.env, data.id, data.slug, { branch: data.brand_id != null })
@@ -839,12 +862,9 @@ writes.patch('/places/:id', async (c) => {
 
   // Saved from its own form: an editor has had the whole place in front of
   // them, so it counts as checked (0016_checked_at.sql).
-  const save = (changes: Record<string, unknown>) =>
-    supabase.from('places').update(changes).eq('id', id).select().maybeSingle()
-  let { data, error } = await save({ ...body, checked_at: new Date().toISOString() })
-  // PGRST204: no such column - an API deployed before 0016 has run. Saving
-  // must not wait on the migration.
-  if (error?.code === 'PGRST204') ({ data, error } = await save(body))
+  const { data, error } = await writePlace({ ...body, checked_at: new Date().toISOString() }, (row) =>
+    supabase.from('places').update(row).eq('id', id).select().maybeSingle(),
+  )
 
   if (error) throw fromPostgres(error, 'update place')
   if (!data) throw notFound(`Place ${id} not found`)

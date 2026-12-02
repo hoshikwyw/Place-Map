@@ -9,6 +9,7 @@ import type {
   SimilarPlace,
   SuggestionRow,
   SuggestionStatus,
+  WriteClosure,
 } from '@place-map/shared'
 import { env } from './env'
 
@@ -79,6 +80,8 @@ export interface PlaceRow {
   phone: string | null
   website: string | null
   opening_hours: Record<string, [string, string][]> | null
+  /** Closed for now (0017_closure.sql); absent before that runs. May be over. */
+  closure?: WriteClosure | null
   links?: PlaceLink[]
   // Flat, as the columns are: only the public API composes them into one
   // price object. The admin edits the columns.
@@ -202,7 +205,7 @@ export async function listPlaces(options: {
   brandId?: number
   query?: string
   /** Only live or only hidden places. */
-  status?: 'live' | 'hidden'
+  status?: 'live' | 'hidden' | 'closed'
   /** Only places still missing this: 'photo', 'map', or 'name:<locale>'. */
   missing?: string
   page?: number

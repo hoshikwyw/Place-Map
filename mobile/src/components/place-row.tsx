@@ -54,7 +54,7 @@ export function PlaceRow({ place }: { place: PlaceSummary }) {
             {subtitle}
           </Text>
           <View style={styles.meta}>
-            <OpenNow hours={place.opening_hours} compact />
+            <OpenNow hours={place.opening_hours} closure={place.closure} compact />
             <Rating rating={place.rating} count={place.rating_count} size={13} />
             <Price price={place.price} size={13} compact />
             {/* An older cached row has no brand at all, hence the ?. */}

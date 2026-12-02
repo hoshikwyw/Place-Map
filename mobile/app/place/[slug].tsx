@@ -6,6 +6,7 @@ import { LINK_LABELS, branchTitle, type Place } from '@place-map/shared'
 import { fetchAmenities, fetchPlace } from '../../src/api'
 import { Amenities } from '../../src/components/amenities'
 import { HoursTable } from '../../src/components/hours-table'
+import { ClosedNotice } from '../../src/components/closed-notice'
 import { OpenNow } from '../../src/components/open-now'
 import { PlaceRow } from '../../src/components/place-row'
 import { Price } from '../../src/components/price'
@@ -173,12 +174,13 @@ export default function PlaceScreen() {
             </Link>
           )}
           <View style={styles.metaRow}>
-            <OpenNow hours={place.opening_hours} />
+            <OpenNow hours={place.opening_hours} closure={place.closure} />
             <Rating rating={place.rating} count={place.rating_count} size={15} />
           </View>
           {/* Under the name with the rest of what somebody decides on, as on
               the website. */}
           <Price price={place.price} />
+          <ClosedNotice closure={place.closure} />
         </View>
 
         <View style={[styles.section, styles.actions]}>

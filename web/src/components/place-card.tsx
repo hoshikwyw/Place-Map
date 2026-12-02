@@ -119,7 +119,7 @@ export function PlaceCard({
               mounted, and the row wraps on a phone, either of which would
               strand a dot at the start of a line. */}
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <OpenNow hours={place.opening_hours} timeZone={timeZone} locale={locale} variant="inline" />
+            <OpenNow hours={place.opening_hours} closure={place.closure} timeZone={timeZone} locale={locale} variant="inline" />
             {/* The level alone, not the range: on a card the useful thing is
                 what compares across places. The amounts are on the place page. */}
             <PriceTag price={place.price} locale={locale} className="text-sm font-semibold" />

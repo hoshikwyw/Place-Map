@@ -109,7 +109,11 @@ with expected (migration, file, kind, parent, object, why) as (values
   ('0015_search_misses', '0015_search_misses.sql', 'function', '-', 'record_search_miss', 'Counts a search that found nothing'),
 
   -- 0016_checked_at
-  ('0016_checked_at', '0016_checked_at.sql', 'column', 'places', 'checked_at', 'When an editor last confirmed a place')
+  ('0016_checked_at', '0016_checked_at.sql', 'column', 'places', 'checked_at', 'When an editor last confirmed a place'),
+
+  -- 0017_closure
+  ('0017_closure', '0017_closure.sql', 'column',     'places', 'closure',              'Closed for now, and when it reopens'),
+  ('0017_closure', '0017_closure.sql', 'constraint', 'places', 'places_closure_shape', 'Stops a malformed date keeping a place shut')
 ),
 
 found as (

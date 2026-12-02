@@ -70,7 +70,7 @@ export function OtherBranches({
                   <span className="mt-0.5 block truncate text-sm text-[var(--color-muted)]">{branch.address}</span>
                 )}
                 <span className="mt-1 block">
-                  <OpenNow hours={branch.opening_hours} timeZone={timeZone} locale={locale} variant="inline" />
+                  <OpenNow hours={branch.opening_hours} closure={branch.closure} timeZone={timeZone} locale={locale} variant="inline" />
                 </span>
               </span>
 

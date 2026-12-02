@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useActionState } from 'react'
 import { createBrand, deleteBrand, removeBrandLogo, updateBrand, uploadBrandLogo } from '@/actions/brands'
 import type { BrandRow, PlaceRow } from '@/lib/api'
+import { keepTyped } from '@/lib/keep-typed'
 import { DeleteButton, LocalizedField, SubmitButton } from '@/components/form-parts'
 import { IconUpload } from '@/components/icon-upload'
 import { LinksField } from '@/components/links-field'
@@ -38,7 +39,7 @@ export function BrandForm({
       />
 
       <Card>
-        <form action={action} className="space-y-6">
+        <form {...keepTyped(action)} className="space-y-6">
           <FormSection
             title="Shared by every branch"
             hint="A branch shows these wherever it has none of its own - fill them in once here."

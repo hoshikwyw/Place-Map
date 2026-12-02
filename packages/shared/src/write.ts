@@ -6,6 +6,7 @@ import {
   OpeningHoursSchema,
   PlaceLinkSchema,
 } from './domain'
+import { WriteClosureSchema } from './closure'
 
 /**
  * Write payloads. The API validates against these and the admin dashboard
@@ -135,6 +136,8 @@ const PlaceFields = z.object({
   /** Replaces the whole list; an empty array clears it. */
   links: z.array(PlaceLinkSchema).max(12).optional(),
   opening_hours: OpeningHoursSchema.nullish(),
+  /** Closed for now; null reopens it. */
+  closure: WriteClosureSchema.nullish(),
   /** 1 cheap, 2 moderate, 3 expensive. */
   price_level: z.union([z.literal(1), z.literal(2), z.literal(3)]).nullish(),
   /** Per person, whole units of PRICE_CURRENCY. Either end may stand alone. */

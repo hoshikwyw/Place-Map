@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { isOpenAt, type OpeningHours, type OpenState } from '@place-map/shared'
+import { placeOpenAt, type Closure, type OpeningHours, type PlaceOpenState } from '@place-map/shared'
 import { clockTime, t, type Locale } from '@/lib/i18n'
 
 /**
@@ -18,11 +18,13 @@ import { clockTime, t, type Locale } from '@/lib/i18n'
  */
 export function OpenNow({
   hours,
+  closure,
   timeZone,
   locale,
   variant = 'chip',
 }: {
   hours: OpeningHours | null
+  closure: Closure | null
   timeZone: string
   locale: Locale
   /**
@@ -33,14 +35,14 @@ export function OpenNow({
    */
   variant?: 'chip' | 'inline'
 }) {
-  const [state, setState] = useState<OpenState | null>(null)
+  const [state, setState] = useState<PlaceOpenState | null>(null)
 
   useEffect(() => {
-    const update = () => setState(isOpenAt(hours, new Date(), timeZone))
+    const update = () => setState(placeOpenAt({ opening_hours: hours, closure }, new Date(), timeZone))
     update()
     const timer = setInterval(update, 60_000)
     return () => clearInterval(timer)
-  }, [hours, timeZone])
+  }, [hours, closure, timeZone])
 
   if (!state) return null
   const text = t(locale)
@@ -53,10 +55,13 @@ export function OpenNow({
         }`}
       >
         <span aria-hidden className="size-1.5 rounded-full bg-current" />
-        {state.open ? text.openNow : text.closedNow}
+        {state.closure ? text.closedForNow : state.open ? text.openNow : text.closedNow}
       </span>
     )
   }
+
+  // The page this is on says it in full, with the date: ClosedNotice.
+  if (state.closure) return null
 
   return state.open ? (
     <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-success-soft)] px-3 py-1.5 text-sm font-bold text-[var(--color-open)]">

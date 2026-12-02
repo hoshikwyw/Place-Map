@@ -34,11 +34,15 @@ export const BRAND_COLUMNS = 'id, slug, name, description, logo, website, links,
  * Columns needed to build a Place response, with its category, brand and
  * images. The brand is a plain (left) join, unlike the category: most places
  * have no brand, and an inner join would drop every one of them.
+ *
+ * `*` for the place's own columns, not a list: naming a column the database
+ * does not have yet fails the whole query, so an API deployed minutes before
+ * its migration would take every public page down. This way a new field is
+ * simply absent until then. Nothing extra reaches a reader - lib/serialize.ts
+ * picks what is sent.
  */
 export const PLACE_COLUMNS = `
-  id, slug, name, description, address, lat, lng, phone, website, opening_hours,
-  rating, rating_count, links, price_level, price_min, price_max, amenities,
-  brand_id, branch,
+  *,
   category:categories!inner ( ${CATEGORY_COLUMNS} ),
   brand:brands ( ${BRAND_COLUMNS} ),
   images:place_images ( storage_path, width, height, sort_order )

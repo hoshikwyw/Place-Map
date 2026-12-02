@@ -2,7 +2,8 @@
 
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { CreatePlaceSchema, UpdatePlaceSchema, type SimilarPlace } from '@place-map/shared'
+import { CreatePlaceSchema, UpdatePlaceSchema, dateIn, type SimilarPlace } from '@place-map/shared'
+import { TIME_ZONE } from '@/lib/activity'
 import * as api from '@/lib/api'
 import { requireSession } from '@/lib/auth'
 import {
@@ -39,6 +40,7 @@ function fields(form: FormData) {
     phone: text(form, 'phone'),
     website: text(form, 'website'),
     opening_hours: hours(form),
+    closure: closure(form),
     links: links(form),
     price_level: number(form, 'price_level'),
     price_min: number(form, 'price_min'),
@@ -51,12 +53,26 @@ function fields(form: FormData) {
   }
 }
 
+/** Closed for now, when ticked; null otherwise, which also clears one that is over. */
+function closure(form: FormData) {
+  if (!checkbox(form, 'closed')) return null
+  const reopens = text(form, 'closure_reopens')
+  // Today counts as open, so this would close nothing - most likely a typo in
+  // the year, and silently saving it as "open" would be the worst reading.
+  if (reopens !== null && reopens <= dateIn(TIME_ZONE, new Date())) {
+    throw new ClosureError('“Reopens on” must be after today. To reopen it now, untick “Closed for now”.')
+  }
+  return { reopens_on: reopens, note: localized(form, 'closure_note') }
+}
+
+class ClosureError extends Error {}
+
 /** The hours boxes are free text, so a typo there is a message, not a crash. */
 function readFields(form: FormData) {
   try {
     return { values: fields(form) }
   } catch (error) {
-    if (error instanceof HoursParseError) return { error: error.message }
+    if (error instanceof HoursParseError || error instanceof ClosureError) return { error: error.message }
     throw error
   }
 }

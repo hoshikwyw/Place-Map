@@ -3,6 +3,7 @@
 import { useActionState } from 'react'
 import { createAmenity, deleteAmenity, updateAmenity } from '@/actions/amenities'
 import type { AmenityRow } from '@/lib/api'
+import { keepTyped } from '@/lib/keep-typed'
 import { DeleteButton, LocalizedField, SubmitButton } from '@/components/form-parts'
 import { AmenityIconUpload } from './icon-upload'
 import { BackLink, Card, Checkbox, ErrorBanner, Field, Input, PageHeader } from '@/components/ui'
@@ -39,7 +40,7 @@ export function AmenityForm({
       />
 
       <Card>
-        <form action={action} className="space-y-5">
+        <form {...keepTyped(action)} className="space-y-5">
           <LocalizedField
             name="name"
             label="Name"

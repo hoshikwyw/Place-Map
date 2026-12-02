@@ -3,7 +3,7 @@ import {
   ASSISTANT_RADIUS_KM_DEFAULT,
   ASSISTANT_RADIUS_KM_MAX,
   AssistantQuerySchema,
-  isOpenAt,
+  placeOpenAt,
   type AssistantResult,
   type NearbyPlace,
 } from '@place-map/shared'
@@ -18,6 +18,7 @@ import { CACHE_CONTROL, item } from '../lib/response.js'
 import { branchCounts, brandsMatching, liveBrandNames, textOrBrand } from '../lib/brands.js'
 import { toCategory, toPlaceSummary } from '../lib/serialize.js'
 import { recordMiss } from '../lib/misses.js'
+import { placesTimeZone } from '../lib/time-zone.js'
 import { parseQuery } from '../lib/validate.js'
 import type { AppBindings, Env } from '../types.js'
 
@@ -29,7 +30,6 @@ export const assistant = new Hono<AppBindings>()
  * a bounding box first, so this is rarely reached.
  */
 const CANDIDATE_LIMIT = 200
-const DEFAULT_TIME_ZONE = 'Asia/Yangon'
 
 type Row = Record<string, unknown>
 
@@ -106,7 +106,7 @@ async function findPlaces(env: Env, lang: string, filters: Filters): Promise<Nea
   if (error) throw internal(error.message)
 
   const now = new Date()
-  const timeZone = env.TIME_ZONE || DEFAULT_TIME_ZONE
+  const timeZone = placesTimeZone(env)
   const { location, radiusKm } = filters
 
   const rows = (data ?? []) as Row[]
@@ -117,7 +117,7 @@ async function findPlaces(env: Env, lang: string, filters: Filters): Promise<Nea
       const distance = location && place.location ? Math.round(distanceMeters(location, place.location)) : null
       return { ...place, distance_m: distance }
     })
-    .filter((place) => !filters.openNow || isOpenAt(place.opening_hours, now, timeZone)?.open === true)
+    .filter((place) => !filters.openNow || placeOpenAt(place, now, timeZone)?.open === true)
     // The bounding box is a square around the circle; this trims its corners.
     .filter((place) => radiusKm === null || (place.distance_m !== null && place.distance_m <= radiusKm * 1000))
 

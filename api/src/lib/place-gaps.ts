@@ -1,6 +1,7 @@
-import { STALE_DAYS } from '@place-map/shared'
+import { STALE_DAYS, dateIn } from '@place-map/shared'
 import type { Env } from '../types.js'
 import { badRequest } from './errors.js'
+import { placesTimeZone } from './time-zone.js'
 
 /**
  * What the dashboard filters its places list by, beyond category and search:
@@ -9,7 +10,8 @@ import { badRequest } from './errors.js'
  * a number on the overview is always exactly the length of the list it links to.
  */
 
-export type PlaceStatus = 'live' | 'hidden'
+/** `closed` is closed for now (0017_closure.sql): live, or hidden as well. */
+export type PlaceStatus = 'live' | 'hidden' | 'closed'
 
 /**
  * Something a place lacks: a photo, a map pin, opening hours, a phone number,
@@ -25,8 +27,8 @@ export const GAP_EMBED = 'images:place_images(storage_path, sort_order)'
 
 export function parseStatus(raw: string | undefined): PlaceStatus | undefined {
   if (raw === undefined || raw === '') return undefined
-  if (raw === 'live' || raw === 'hidden') return raw
-  throw badRequest('status must be live or hidden')
+  if (raw === 'live' || raw === 'hidden' || raw === 'closed') return raw
+  throw badRequest('status must be live, hidden or closed')
 }
 
 export function parseGap(env: Env, raw: string | undefined): PlaceGap | undefined {
@@ -52,9 +54,18 @@ export function staleBefore(now = new Date()): string {
  * the count-only ones, which supabase-js types differently.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function applyGapFilters<Q extends { eq: any; is: any; lt: any }>(query: Q, status?: PlaceStatus, gap?: PlaceGap): Q {
+export function applyGapFilters<Q extends { eq: any; is: any; lt: any; not: any; or: any }>(
+  env: Env,
+  query: Q,
+  status?: PlaceStatus,
+  gap?: PlaceGap,
+): Q {
   let q = query
-  if (status) q = q.eq('is_active', status === 'live')
+  if (status === 'closed') {
+    // A closure whose reopening day has come is over, though still stored.
+    const today = dateIn(placesTimeZone(env), new Date())
+    q = q.not('closure', 'is', null).or(`closure->>reopens_on.is.null,closure->>reopens_on.gt.${today}`)
+  } else if (status) q = q.eq('is_active', status === 'live')
   if (gap === 'photo') q = q.is('images', null)
   else if (gap === 'map') q = q.is('lat', null)
   // The dashboard saves an emptied field as null, never as '' or {}.

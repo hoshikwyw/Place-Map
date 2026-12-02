@@ -144,6 +144,9 @@ describe('field changes', () => {
   })
 
   it('writes hours, amenities and empties the way a person would', () => {
+    expect(
+      fieldChanges({ closure: null }, { closure: { reopens_on: '2027-04-18', note: { en: 'Thingyan' } } }, lookup),
+    ).toEqual([{ label: 'Closed for now', from: '—', to: 'until 18 Apr 2027: Thingyan' }])
     const changes = fieldChanges(
       { opening_hours: null, amenities: [], website: null },
       { opening_hours: { mon: [['09:00', '17:00']], sun: [] }, amenities: ['wifi', 'outdoor_seating'], website: 'https://x.test' },

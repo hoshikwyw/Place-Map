@@ -3,6 +3,7 @@
 import { useActionState } from 'react'
 import { createCategory, deleteCategory, updateCategory } from '@/actions/categories'
 import type { CategoryRow } from '@/lib/api'
+import { keepTyped } from '@/lib/keep-typed'
 import { DeleteButton, LocalizedField, SubmitButton } from '@/components/form-parts'
 import { CategoryIconUpload } from './icon-upload'
 import { BackLink, Card, Checkbox, ErrorBanner, Field, Input, PageHeader } from '@/components/ui'
@@ -37,7 +38,7 @@ export function CategoryForm({
       />
 
       <Card>
-        <form action={action} className="space-y-5">
+        <form {...keepTyped(action)} className="space-y-5">
           <LocalizedField
             name="name"
             label="Name"
