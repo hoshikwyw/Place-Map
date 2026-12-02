@@ -20,6 +20,7 @@ import {
   UpdateSuggestionSchema,
 } from '@place-map/shared'
 import { ACTIVITY_PAGE_MAX, ACTIVITY_TABLES, UndoActivitySchema } from '@place-map/shared'
+import { DismissSearchMissesSchema, SEARCH_MISSES_MAX, type SearchMiss, type SearchMissList } from '@place-map/shared'
 import type { ActivityPage, ActivityRow, ActivityTable, SuggestionStatus } from '@place-map/shared'
 import { db } from '../db.js'
 import { requireApiKey } from '../lib/auth.js'
@@ -568,6 +569,44 @@ writes.post('/activity/undo', async (c) => {
   await purgeEverything(c.env)
   noStore(c)
   return c.json({ data: { undone: Number(data ?? 0) } })
+})
+
+// -------------------------------------------------------- searches that missed
+
+// GET /v1/admin/search-misses?limit=20 - what people looked for and did not
+// find (0015_search_misses.sql), most asked first. Neither the dealt-with nor
+// the ignored. `total` is how many terms are on the list altogether.
+writes.get('/admin/search-misses', async (c) => {
+  const limit = Math.min(SEARCH_MISSES_MAX, Math.max(1, Number(c.req.query('limit') ?? 20) || 20))
+
+  const { data, error, count } = await db(c.env)
+    .from('search_misses')
+    .select('term, search_count, assistant_count, total, first_at, last_at', { count: 'exact' })
+    .is('dismissed_at', null)
+    .eq('ignored', false)
+    .order('total', { ascending: false })
+    .order('last_at', { ascending: false })
+    .limit(limit)
+
+  if (error) throw fromPostgres(error, 'list search misses')
+  noStore(c)
+  return c.json({ data: { terms: (data ?? []) as SearchMiss[], total: count ?? 0 } satisfies SearchMissList })
+})
+
+// POST /v1/search-misses/dismiss - take terms off that list: dealt with
+// (they come back if missed again), or with `ignore`, for good.
+writes.post('/search-misses/dismiss', async (c) => {
+  const { terms, ignore } = await parseBody(c, DismissSearchMissesSchema)
+
+  const { data, error } = await db(c.env)
+    .from('search_misses')
+    .update(ignore ? { ignored: true } : { dismissed_at: new Date().toISOString() })
+    .in('term', terms)
+    .select('term')
+
+  if (error) throw fromPostgres(error, 'dismiss search misses')
+  noStore(c)
+  return c.json({ data: { dismissed: data?.length ?? 0 } })
 })
 
 writes.get('/admin/places/:id', async (c) => {

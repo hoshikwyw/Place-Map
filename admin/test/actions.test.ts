@@ -58,6 +58,7 @@ const MODULES = {
   images: () => import('@/actions/images'),
   places: () => import('@/actions/places'),
   reviews: () => import('@/actions/reviews'),
+  'search-misses': () => import('@/actions/search-misses'),
   suggestions: () => import('@/actions/suggestions'),
   auth: () => import('@/actions/auth'),
 }
@@ -452,5 +453,50 @@ describe('undo on the activity log', () => {
     const { undoEntry } = await import('@/actions/activity')
     await undoEntry([5], 'Edited Tea House')
     expect(toast()).toMatchObject({ type: 'error', title: 'It was changed again afterwards - undo the newer change first' })
+  })
+})
+
+describe('searches that found nothing', () => {
+  let sent: { method: string; url: string; body?: unknown }[] = []
+  let answer: Response
+
+  beforeEach(async () => {
+    const { signIn } = await import('@/actions/auth')
+    const login = new FormData()
+    login.set('password', 'correct-horse-battery-staple')
+    await signIn({}, login).catch(() => {})
+    jar.delete('place-map-flash')
+
+    sent = []
+    answer = Response.json({ data: { dismissed: 1 } })
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      sent.push({ method: init?.method ?? 'GET', url: String(input), body: init?.body ? JSON.parse(String(init.body)) : undefined })
+      return answer
+    })
+  })
+
+  const toast = () => JSON.parse(jar.get('place-map-flash') ?? 'null')
+
+  it('marks one done, so it can come back if missed again', async () => {
+    const { dismissMiss } = await import('@/actions/search-misses')
+    await dismissMiss('mohinga stall', false)
+    expect(sent).toEqual([
+      { method: 'POST', url: 'https://api.test/v1/search-misses/dismiss', body: { terms: ['mohinga stall'], ignore: false } },
+    ])
+    expect(toast()).toMatchObject({ type: 'success', title: 'Marked done', description: '“mohinga stall”' })
+  })
+
+  it('ignores one for good', async () => {
+    const { dismissMiss } = await import('@/actions/search-misses')
+    await dismissMiss('asdf', true)
+    expect(sent[0]?.body).toEqual({ terms: ['asdf'], ignore: true })
+    expect(toast()).toMatchObject({ type: 'success', title: 'Ignored' })
+  })
+
+  it('says so when the API refuses', async () => {
+    answer = Response.json({ error: { code: 'internal', message: 'Database unavailable' } }, { status: 500 })
+    const { dismissMiss } = await import('@/actions/search-misses')
+    await dismissMiss('mohinga', false)
+    expect(toast()).toMatchObject({ type: 'error' })
   })
 })

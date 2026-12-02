@@ -5,6 +5,7 @@ import type {
   Meta,
   PlaceLink,
   ReviewRow,
+  SearchMissList,
   SuggestionRow,
   SuggestionStatus,
 } from '@place-map/shared'
@@ -382,3 +383,14 @@ export const listActivity = (options: { placeId?: number; table?: ActivityTable;
 /** Put back what one entry of the log changed: every row id of the entry, together. */
 export const undoActivity = (ids: number[]) =>
   request<{ undone: number }>('/v1/activity/undo', { method: 'POST', body: JSON.stringify({ ids }) })
+
+/** What people searched for and did not find, most asked first. */
+export const listSearchMisses = (limit = 20) =>
+  request<SearchMissList>(`/v1/admin/search-misses?limit=${limit}`)
+
+/** Off the list: dealt with (back if missed again), or with `ignore`, for good. */
+export const dismissSearchMisses = (terms: string[], ignore = false) =>
+  request<{ dismissed: number }>('/v1/search-misses/dismiss', {
+    method: 'POST',
+    body: JSON.stringify({ terms, ignore }),
+  })

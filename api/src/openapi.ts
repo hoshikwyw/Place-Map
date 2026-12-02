@@ -35,6 +35,8 @@ import {
   UpdatePlaceSchema,
   BulkUpdatePlacesSchema,
   UndoActivitySchema,
+  DismissSearchMissesSchema,
+  SEARCH_MISSES_MAX,
 } from '@place-map/shared'
 import type { Env } from './types.js'
 
@@ -1070,6 +1072,62 @@ const paths = {
     },
   },
 
+  '/v1/admin/search-misses': {
+    get: {
+      tags: ['Admin: reads'],
+      operationId: 'adminSearchMisses',
+      summary: 'What people searched for and did not find',
+      description:
+        'Recorded when /v1/search finds nothing on its first page with no price or amenity filter, and when /v1/assistant answers with nothing (unless "open now" was asked). One entry per term, lower-cased and trimmed, counted by where it was asked; who asked is not kept. Most asked first; dismissed and ignored terms are left out. `total` is how many terms the list holds.',
+      security: ADMIN,
+      parameters: [
+        { name: 'limit', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: SEARCH_MISSES_MAX, default: 20 } },
+      ],
+      responses: {
+        '200': json(
+          'The list.',
+          itemOf({
+            type: 'object',
+            properties: {
+              terms: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    term: { type: 'string' },
+                    search_count: { type: 'integer', description: 'From the website’s and the app’s search.' },
+                    assistant_count: { type: 'integer', description: 'From the website’s chat panel and the Telegram bot.' },
+                    total: { type: 'integer' },
+                    first_at: { type: 'string', format: 'date-time' },
+                    last_at: { type: 'string', format: 'date-time' },
+                  },
+                },
+              },
+              total: { type: 'integer', description: 'How many terms the list holds.' },
+            },
+          }),
+        ),
+        ...errors('400', '401'),
+      },
+    },
+  },
+
+  '/v1/search-misses/dismiss': {
+    post: {
+      tags: ['Admin: reads'],
+      operationId: 'dismissSearchMisses',
+      summary: 'Take searches off the missed list',
+      description:
+        'Without `ignore`, the terms are dealt with: missed again, they return with their counts started over. With `ignore: true` they never show again.',
+      security: ADMIN,
+      requestBody: requestBody('DismissSearchMisses', { terms: ['tea shop'], ignore: false }),
+      responses: {
+        '200': json('How many terms were taken off.', itemOf({ type: 'object', properties: { dismissed: { type: 'integer' } } })),
+        ...errors('400', '401'),
+      },
+    },
+  },
+
   '/v1/admin/places/{id}': {
     get: {
       tags: ['Admin: reads'],
@@ -1191,6 +1249,7 @@ export function openApiSpec(env: Env): Json {
         UpdatePlace: schema(UpdatePlaceSchema, 'input'),
         BulkUpdatePlaces: schema(BulkUpdatePlacesSchema, 'input'),
         UndoActivity: schema(UndoActivitySchema, 'input'),
+        DismissSearchMisses: schema(DismissSearchMissesSchema, 'input'),
         CreatePlaceImage: schema(CreatePlaceImageSchema, 'input'),
         ReorderImages: schema(ReorderImagesSchema, 'input'),
         Review: schema(ReviewSchema, 'output'),

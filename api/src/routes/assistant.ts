@@ -17,6 +17,7 @@ import { escapeLike } from '../lib/like.js'
 import { CACHE_CONTROL, item } from '../lib/response.js'
 import { branchCounts, brandsMatching, liveBrandNames, textOrBrand } from '../lib/brands.js'
 import { toCategory, toPlaceSummary } from '../lib/serialize.js'
+import { recordMiss } from '../lib/misses.js'
 import { parseQuery } from '../lib/validate.js'
 import type { AppBindings, Env } from '../types.js'
 
@@ -216,7 +217,13 @@ assistant.get('/', async (c) => {
     places = await findPlaces(c.env, lang, { ...filters, radiusKm: widenedToKm })
   }
 
-  if (!places.length) return respond('none', [], { widenedToKm })
+  if (!places.length) {
+    // Still nothing, even widened and with stray words dropped: worth an
+    // editor's look. Not when "open now" was asked - then the hour may be
+    // all that is missing.
+    if (!intent.openNow) recordMiss(c, q, 'assistant')
+    return respond('none', [], { widenedToKm })
+  }
 
   return respond('found', places, { keywords: filters.keywords, droppedKeywords, widenedToKm })
 })

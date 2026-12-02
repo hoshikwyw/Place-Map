@@ -72,6 +72,8 @@ beforeEach(() => {
     if (url.pathname === '/rest/v1/places') return json(placeRows)
     // The assistant reads the category names to understand "cafes near me".
     if (url.pathname === '/rest/v1/categories') return json([])
+    // An empty answer is counted as a missed search (0015_search_misses.sql).
+    if (url.pathname === '/rest/v1/rpc/record_search_miss') return json(null)
     throw new Error(`unexpected request to ${url.pathname}`)
   })
 })

@@ -92,6 +92,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
                 </span>
               )}
             </NavLink>
+            <NavLink href="/searches">Searches</NavLink>
           </nav>
 
           <div className="ml-auto flex shrink-0 items-center gap-2">

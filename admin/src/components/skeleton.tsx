@@ -262,3 +262,25 @@ export function ActivitySkeleton({ rows = 8 }: { rows?: number }) {
     </Loading>
   )
 }
+
+/** /searches: the explanation, then rows of count, words and buttons. */
+export function SearchesSkeleton({ rows = 6 }: { rows?: number }) {
+  return (
+    <Loading>
+      <Header title="Searches" actions={0} />
+      <Bone className="mb-4 h-4 w-3/4 max-w-xl rounded" />
+      <div className="surface divide-y divide-[var(--color-line)]">
+        {Array.from({ length: rows }, (_, index) => (
+          <div key={index} className="flex items-center gap-4 px-5 py-3.5">
+            <Bone className="h-7 w-10 shrink-0 rounded" />
+            <span className="min-w-0 flex-1 space-y-2">
+              <Bone className={`h-4 rounded ${index % 2 === 0 ? 'w-1/3' : 'w-1/4'}`} />
+              <Bone className="h-3 w-1/2 rounded" />
+            </span>
+            <Bone className="hidden h-9 w-64 shrink-0 rounded sm:block" />
+          </div>
+        ))}
+      </div>
+    </Loading>
+  )
+}

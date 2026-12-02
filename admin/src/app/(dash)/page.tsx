@@ -1,10 +1,12 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
-import { getStats, type Stats } from '@/lib/api'
+import type { SearchMissList } from '@place-map/shared'
+import { getStats, listSearchMisses, type Stats } from '@/lib/api'
 import { LOCALES } from '@/lib/form'
 import { aLanguageName } from '@/lib/languages'
 import { loadActivity } from '@/lib/activity-lookup'
 import { ActivityList } from '@/components/activity-list'
+import { MissedSearches } from '@/components/missed-searches'
 import { Card, PageHeader } from '@/components/ui'
 
 export const dynamic = 'force-dynamic'
@@ -13,6 +15,8 @@ export const dynamic = 'force-dynamic'
 const RECENT_SHOWN = 6
 /** Rows fetched for them: a bulk change is many rows but one entry. */
 const RECENT_ROWS = 60
+/** The most-missed searches shown here; /searches has the rest. */
+const MISSES_SHOWN = 5
 
 /**
  * The first screen after signing in: what is waiting, and what the directory
@@ -21,12 +25,15 @@ const RECENT_ROWS = 60
  * opens a list of exactly two.
  */
 export default async function OverviewPage() {
-  // Either may fail on its own - an API older than this page has neither -
+  // Each may fail on its own - an API older than this page has neither -
   // and the rest of the screen still shows. Fetched together, not in turn.
-  const [stats, log] = await Promise.all([
+  const [stats, log, misses] = await Promise.all([
     getStats().catch((): Stats | null => null),
     loadActivity({ limit: RECENT_ROWS }),
+    // Missing until 0015_search_misses.sql has run: then the section is left out.
+    listSearchMisses(MISSES_SHOWN).catch((): SearchMissList | null => null),
   ])
+  const now = new Date()
 
   return (
     <>
@@ -41,6 +48,17 @@ export default async function OverviewPage() {
 
       {stats ? <Numbers stats={stats} /> : <Unavailable />}
 
+      {misses && misses.terms.length > 0 && (
+        <div className="mt-8">
+          <Section title="Searched for, not found" hint="What people looked for and got nothing - places to add, or names to fix.">
+            <MissedSearches misses={misses.terms} now={now} />
+            <Link href="/searches" className="mt-3 inline-block text-sm font-semibold text-[var(--color-accent)] hover:underline">
+              {misses.total > misses.terms.length ? `See all ${misses.total} searches →` : 'Open Searches →'}
+            </Link>
+          </Section>
+        </div>
+      )}
+
       {log && (
         <div className="mt-8">
           <Section title="Recent changes" hint="What was edited, published or deleted, and what it was before.">
@@ -50,7 +68,7 @@ export default async function OverviewPage() {
               </Card>
             ) : (
               <>
-                <ActivityList groups={log.groups.slice(0, RECENT_SHOWN)} lookup={log.lookup} now={new Date()} />
+                <ActivityList groups={log.groups.slice(0, RECENT_SHOWN)} lookup={log.lookup} now={now} />
                 <Link href="/activity" className="mt-3 inline-block text-sm font-semibold text-[var(--color-accent)] hover:underline">
                   See all changes →
                 </Link>

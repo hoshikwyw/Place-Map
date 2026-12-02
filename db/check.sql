@@ -102,7 +102,11 @@ with expected (migration, file, kind, parent, object, why) as (values
 
   -- 0014_undo
   ('0014_undo', '0014_undo.sql', 'column',   'activity', 'undo_of',       'Which change an undo reversed'),
-  ('0014_undo', '0014_undo.sql', 'function', '-',        'undo_activity', 'Puts back what a logged change did')
+  ('0014_undo', '0014_undo.sql', 'function', '-',        'undo_activity', 'Puts back what a logged change did'),
+
+  -- 0015_search_misses
+  ('0015_search_misses', '0015_search_misses.sql', 'table',    '-', 'search_misses',      'Searches that found nothing, for the dashboard'),
+  ('0015_search_misses', '0015_search_misses.sql', 'function', '-', 'record_search_miss', 'Counts a search that found nothing')
 ),
 
 found as (
@@ -176,7 +180,8 @@ contents as (
     ('suggestions unread', pg_temp.count_rows('select count(*) c from suggestions where status = ''new''', 'public.suggestions')),
     ('reviews waiting',    pg_temp.count_rows('select count(*) c from reviews where not is_published', 'public.reviews')),
     ('reviews published',  pg_temp.count_rows('select count(*) c from reviews where is_published', 'public.reviews')),
-    ('brands',             pg_temp.count_rows('select count(*) c from brands', 'public.brands'))
+    ('brands',             pg_temp.count_rows('select count(*) c from brands', 'public.brands')),
+    ('searches missed',    pg_temp.count_rows('select count(*) c from search_misses where dismissed_at is null and not ignored', 'public.search_misses'))
   ) as t (item, total)
 ),
 

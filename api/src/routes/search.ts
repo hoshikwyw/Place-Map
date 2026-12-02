@@ -7,6 +7,7 @@ import { escapeLike } from '../lib/like.js'
 import { fetchPage } from '../lib/page.js'
 import { CACHE_CONTROL, list, paginate } from '../lib/response.js'
 import { brandsMatching, liveBrandNames, textOrBrand, toPlaceSummaries } from '../lib/brands.js'
+import { recordMiss } from '../lib/misses.js'
 import { parseQuery } from '../lib/validate.js'
 import type { AppBindings } from '../types.js'
 
@@ -90,6 +91,13 @@ search.get('/', async (c) => {
 
   const rows = await toPlaceSummaries(c.env, data ?? [], lang, fallback)
   const { meta } = paginate(page, limit, count ?? 0)
+
+  // Nothing at all for these words: a place to add, perhaps. Only a plain
+  // search counts - with a price or an amenity ticked, the filters may be what
+  // left nothing, and later pages are empty by design.
+  if (page === 1 && rows.length === 0 && !filters.price?.length && !filters.amenities?.length) {
+    recordMiss(c, q, 'search')
+  }
 
   return list(c, rows, meta, CACHE_CONTROL.search)
 })
